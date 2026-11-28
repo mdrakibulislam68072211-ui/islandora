@@ -386,7 +386,7 @@ async function requireAdmin(env,uid){
 async function startMonetagReward(env,uid,b){
   if(!env.MONETAG_POSTBACK_SECRET)return json({success:false,error:"Monetag server verification is not configured"},503);
   const id=String(b?.ad_setting_id||"");
-  const ad=await env.DB.prepare("SELECT id,placement_id,settings_json,cooldown_hours,daily_limit,reward_coins FROM ad_settings WHERE id=? AND provider='Monetag' AND ad_type='rewarded' AND enabled=1").bind(id).first();
+  const ad=await env.DB.prepare("SELECT id,placement_id,settings_json,cooldown_hours,daily_limit,reward_coins FROM ad_settings WHERE id=? AND provider='Monetag' AND ad_type='spin_rewarded' AND enabled=1").bind(id).first();
   let settings={};try{settings=JSON.parse(ad?.settings_json||"{}");}catch{}
   if(!ad||!/^\d{3,20}$/.test(String(ad.placement_id||""))||!String(settings.sdk_script_url||"").startsWith("https://"))return json({success:false,error:"Rewarded ad SDK is not configured"},404);
   if(Number(ad.daily_limit)<=0||Number(ad.reward_coins)<=0)return json({success:false,error:"Rewarded ad is currently disabled"},403);
@@ -497,7 +497,7 @@ async function openDirectAd(env,uid,b){
 async function spinState(env,uid){
   const [settings,ad,attempt,options]=await Promise.all([
     env.DB.prepare("SELECT enabled,daily_limit FROM spin_settings WHERE id=1").first(),
-    env.DB.prepare("SELECT id,placement_id,settings_json FROM ad_settings WHERE provider='Monetag' AND ad_type='rewarded' AND enabled=1").first(),
+    env.DB.prepare("SELECT id,placement_id,settings_json FROM ad_settings WHERE provider='Monetag' AND ad_type='spin_rewarded' AND enabled=1").first(),
     env.DB.prepare("SELECT id,reward_coins,status,monetag_ymid,verified_at,claimed_at FROM spin_attempts WHERE firebase_uid=? AND day_key=date('now','+6 hours')").bind(uid).first(),
     env.DB.prepare("SELECT reward_coins,probability_bps FROM spin_reward_options WHERE enabled=1 ORDER BY sort_order").all()
   ]);
@@ -513,7 +513,7 @@ async function spinNow(env,uid,b){
   if(!idem(key))return json({success:false,error:"A valid idempotency_key is required"},400);
   const [settings,ad]=await Promise.all([
     env.DB.prepare("SELECT enabled FROM spin_settings WHERE id=1").first(),
-    env.DB.prepare("SELECT id,placement_id,settings_json FROM ad_settings WHERE provider='Monetag' AND ad_type='rewarded' AND enabled=1").first()
+    env.DB.prepare("SELECT id,placement_id,settings_json FROM ad_settings WHERE provider='Monetag' AND ad_type='spin_rewarded' AND enabled=1").first()
   ]);
   let sdkUrl="";try{sdkUrl=JSON.parse(ad?.settings_json||"{}").sdk_script_url||"";}catch{}
   if(Number(settings?.enabled||0)!==1)return json({success:false,error:"Daily Spin is disabled"},403);
@@ -549,7 +549,7 @@ async function startSpinMonetag(env,uid,b){
   const attempt=await env.DB.prepare("SELECT id,status,monetag_ymid FROM spin_attempts WHERE id=? AND firebase_uid=?").bind(id,uid).first();
   if(!attempt)return json({success:false,error:"Spin attempt not found"},404);
   if(attempt.status!=="locked")return json({success:false,error:"This spin is no longer available"},409);
-  const ad=await env.DB.prepare("SELECT id,placement_id,settings_json FROM ad_settings WHERE provider='Monetag' AND ad_type='rewarded' AND enabled=1").first();
+  const ad=await env.DB.prepare("SELECT id,placement_id,settings_json FROM ad_settings WHERE provider='Monetag' AND ad_type='spin_rewarded' AND enabled=1").first();
   let sdkUrl="";try{sdkUrl=JSON.parse(ad?.settings_json||"{}").sdk_script_url||"";}catch{}
   if(!ad?.placement_id||!sdkUrl||!env.MONETAG_POSTBACK_SECRET)return json({success:false,error:"Monetag Rewarded Ad is not configured"},503);
   const event=await env.DB.prepare("SELECT status FROM monetag_reward_events WHERE ymid=? AND firebase_uid=? AND purpose='spin'").bind(attempt.monetag_ymid,uid).first();
@@ -663,15 +663,15 @@ async function saveAdminAd(env,uid,b){
   const provider=String(b?.provider||""),type=String(b?.ad_type||""),name=String(b?.name||"").trim();
   const enabled=b?.enabled?1:0,url=String(b?.direct_link_url||"").trim(),placement=String(b?.placement_id||"").trim(),sdkUrl=String(b?.sdk_script_url||"").trim();
   const cooldown=Number(b?.cooldown_hours),limit=Number(b?.daily_limit),reward=Number(b?.reward_coins);
-  if(!["Adsterra","Monetag"].includes(provider)||!["direct_link","rewarded","in_app_interstitial"].includes(type)||!name||name.length>100||
+  if(!["Adsterra","Monetag"].includes(provider)||!["direct_link","spin_rewarded","rewarded","in_app_interstitial"].includes(type)||!name||name.length>100||
      !Number.isInteger(cooldown)||cooldown<0||cooldown>720||!Number.isInteger(limit)||limit<0||limit>1000||
      !Number.isSafeInteger(reward)||reward<0||reward>1000000)
     return json({success:false,error:"Invalid ad settings"},400);
   if(provider==="Adsterra"&&type!=="direct_link")return json({success:false,error:"Adsterra is configured for direct links only"},400);
-  if(provider==="Monetag"&&!["rewarded","in_app_interstitial"].includes(type))return json({success:false,error:"Choose a supported Monetag placement type"},400);
+  if(provider==="Monetag"&&!["spin_rewarded","rewarded","in_app_interstitial"].includes(type))return json({success:false,error:"Choose a supported Monetag placement type"},400);
   if(provider==="Adsterra"&&(!url.startsWith("https://")||url.length>2048))return json({success:false,error:"Enter a valid HTTPS direct link"},400);
   if(provider==="Monetag"&&(!/^\d{3,20}$/.test(placement)||!sdkUrl.startsWith("https://")||sdkUrl.length>2048))return json({success:false,error:"A numeric Monetag zone ID and HTTPS SDK script URL are required"},400);
-  if(provider==="Monetag"&&type==="rewarded"&&enabled&&!env.MONETAG_POSTBACK_SECRET)return json({success:false,error:"Configure the Monetag postback secret before enabling rewarded ads"},503);
+  if(provider==="Monetag"&&["spin_rewarded","rewarded"].includes(type)&&enabled&&!env.MONETAG_POSTBACK_SECRET)return json({success:false,error:"Configure the Monetag postback secret before enabling rewarded ads"},503);
   if(provider==="Monetag"&&type==="in_app_interstitial"&&(cooldown<1||limit<1))return json({success:false,error:"Hourly interstitials require at least a 1-hour cooldown and daily limit"},400);
   const id=crypto.randomUUID();
   try{
