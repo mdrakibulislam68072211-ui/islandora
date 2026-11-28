@@ -1177,7 +1177,11 @@
       const interstitialZone = result.placement_id;
       await loadMonetagSdk(interstitialZone, result.sdk_script_url);
       const show = window["show_" + interstitialZone];
-      if (typeof show === "function") await show({ requestVar: "islandora_hourly_interstitial" });
+      if (typeof show === "function") await show({
+        type: "inApp",
+        requestVar: "islandora_hourly_interstitial",
+        inAppSettings: { frequency: 1, capping: 1, interval: 60, timeout: 5, everyPage: false }
+      });
     } catch (error) { console.warn("Monetag hourly interstitial:", error.message); }
     if (monetagInterstitial) interstitialTimer = setTimeout(runHourlyMonetagInterstitial, 60 * 60 * 1000);
   }
@@ -1214,22 +1218,20 @@
       await loadMonetagSdk(rewardedAdZone, rewardedAdSdkUrl);
       const show = window["show_" + rewardedAdZone];
       if (typeof show !== "function") throw new Error("Monetag ad function is unavailable.");
-      const result = await show({ ymid: event.ymid, requestVar: "islandora_reward_button" });
-      if (result?.reward_event_type === "valued") {
-        let status = null;
-        for (let attempt = 0; attempt < 5; attempt++) {
-          status = await apiRequest(auth.currentUser, "/api/ads/monetag/status?ymid=" + encodeURIComponent(event.ymid));
-          if (status.status === "credited" || status.status === "ignored") break;
-          await new Promise(resolve => setTimeout(resolve, 1000));
-        }
-        if (status?.status === "credited") {
-          await loadGameState(auth.currentUser);
-          message.textContent = "Verified! " + Number(status.reward_coins).toLocaleString() + " Coins added to your balance.";
-        } else {
-          message.textContent = "Monetag callback pending. Coins will be credited after server verification.";
-        }
+      await show({ ymid: event.ymid, requestVar: "islandora_reward_button" });
+      let status = null;
+      for (let attempt = 0; attempt < 10; attempt++) {
+        status = await apiRequest(auth.currentUser, "/api/ads/monetag/status?ymid=" + encodeURIComponent(event.ymid));
+        if (status.status === "credited" || status.status === "ignored") break;
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
+      if (status?.status === "credited") {
+        await loadGameState(auth.currentUser);
+        message.textContent = "Verified! " + Number(status.reward_coins).toLocaleString() + " Coins added to your balance.";
+      } else if (status?.status === "ignored") {
+        message.textContent = "Monetag did not value this impression. No Coins were awarded.";
       } else {
-        message.textContent = "No valued impression was confirmed. No Coins were awarded.";
+        message.textContent = "Monetag callback is pending. Use Check Verification shortly; Coins are added only after server confirmation.";
       }
     } catch (error) {
       message.textContent = error.message || "Ad unavailable. Please try again later.";
