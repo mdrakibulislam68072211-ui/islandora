@@ -427,7 +427,8 @@ async function monetagPostback(req,env){
     return json({success:true,credited:false,pending:true});
   }
   if(event.purpose==="spin"&&event.spin_attempt_id){
-    if(eventType!=="impression")return json({success:true,credited:false,pending:true});
+    // Monetag may send both impression and click callbacks for one ymid.
+    // Any server-confirmed valued event unlocks this single spin reward.
     try{
       const r=await env.DB.batch([
         env.DB.prepare("UPDATE monetag_reward_events SET status='credited',event_type=?,reward_event_type=?,estimated_price=?,credited_at=CURRENT_TIMESTAMP WHERE ymid=? AND status='pending'").bind(eventType,rewardType,price,ymid),
