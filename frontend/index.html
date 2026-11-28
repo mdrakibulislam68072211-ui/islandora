@@ -655,8 +655,8 @@
             </div>
           </div>
           <div class="wallet-exchange-card" id="monetagCard" hidden>
-            <h3>🎁 Watch a Rewarded Ad</h3>
-            <p>Coins are credited only after Monetag confirms a valued impression on the server. Closing early or an unverified ad earns no reward.</p>
+            <h3>🎁 Rewarded Ad</h3>
+            <p>Watch a Monetag rewarded ad to earn <strong id="monetagRewardCoins">— Coins</strong>. Coins are added only after Monetag confirms a valued impression on the server.</p>
             <button class="open-button" id="monetagButton" type="button">Watch Ad for Coins</button>
             <small id="monetagMessage"></small>
           </div>
@@ -764,6 +764,7 @@
               <button class="open-button" type="button" data-ad-config="direct_link">🔗 Adsterra Settings</button>
             </div>
             <div id="adminAdEditor" hidden>
+              <h4 id="adminAdEditorTitle">Ad Placement Settings</h4>
               <label for="adminAdProvider">Provider</label>
               <select id="adminAdProvider"><option>Adsterra</option><option>Monetag</option></select>
               <label for="adminAdType">Placement type</label><select id="adminAdType"><option value="direct_link">Adsterra Direct Link</option><option value="spin_rewarded">Daily Spin Rewarded Interstitial</option><option value="rewarded">Standalone Rewarded Ad</option><option value="in_app_interstitial">Monetag In-App Interstitial</option></select>
