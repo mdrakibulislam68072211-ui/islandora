@@ -386,7 +386,7 @@ async function requireAdmin(env,uid){
 async function startMonetagReward(env,uid,b){
   if(!env.MONETAG_POSTBACK_SECRET)return json({success:false,error:"Monetag server verification is not configured"},503);
   const id=String(b?.ad_setting_id||"");
-  const ad=await env.DB.prepare("SELECT id,placement_id,settings_json,cooldown_hours,daily_limit,reward_coins FROM ad_settings WHERE id=? AND provider='Monetag' AND ad_type='spin_rewarded' AND enabled=1").bind(id).first();
+  const ad=await env.DB.prepare("SELECT id,placement_id,settings_json,cooldown_hours,daily_limit,reward_coins FROM ad_settings WHERE id=? AND provider='Monetag' AND ad_type='rewarded' AND enabled=1").bind(id).first();
   let settings={};try{settings=JSON.parse(ad?.settings_json||"{}");}catch{}
   if(!ad||!/^\d{3,20}$/.test(String(ad.placement_id||""))||!String(settings.sdk_script_url||"").startsWith("https://"))return json({success:false,error:"Rewarded ad SDK is not configured"},404);
   if(Number(ad.daily_limit)<=0||Number(ad.reward_coins)<=0)return json({success:false,error:"Rewarded ad is currently disabled"},403);
