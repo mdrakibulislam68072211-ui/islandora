@@ -1149,6 +1149,7 @@
   let monetagSettingId = null, monetagZone = null, monetagSdkUrl = null;
   let rewardedAdSettingId = null, rewardedAdZone = null, rewardedAdSdkUrl = null;
   let monetagInterstitial = null, interstitialTimer = null;
+  let adminAdsCache = [];
   const monetagSdkPromises = new Map();
   async function loadMonetagSdk(zone = monetagZone, sdkUrl = monetagSdkUrl) {
     if (!zone || !sdkUrl) throw new Error("Monetag placement is not configured.");
@@ -1198,12 +1199,14 @@
       try { monetagSdkUrl = JSON.parse(spinRewarded?.settings_json || "{}").sdk_script_url || null; } catch { monetagSdkUrl = null; }
       rewardedAdSettingId = rewarded?.id || null;
       rewardedAdZone = rewarded?.placement_id || null;
+      $("#monetagRewardCoins").textContent = Number(rewarded?.reward_coins || 0).toLocaleString() + " Coins";
       try { rewardedAdSdkUrl = JSON.parse(rewarded?.settings_json || "{}").sdk_script_url || null; } catch { rewardedAdSdkUrl = null; }
       $("#monetagCard").hidden = !(rewardedAdSettingId && rewardedAdZone && rewardedAdSdkUrl);
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = !monetagSettingId;
     } catch (error) {
       monetagSettingId = null; monetagZone = null; monetagSdkUrl = null; monetagInterstitial = null;
       rewardedAdSettingId = null; rewardedAdZone = null; rewardedAdSdkUrl = null;
+      $("#monetagRewardCoins").textContent = "— Coins";
       if (interstitialTimer) clearTimeout(interstitialTimer);
       $("#monetagCard").hidden = true;
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = true;
@@ -1465,46 +1468,53 @@
     ).join(",");
   }
 
+  function openAdminAdEditor(type, preferredAd = null) {
+    const provider = type === "direct_link" ? "Adsterra" : "Monetag";
+    const ad = preferredAd || adminAdsCache.find(item => item.provider === provider && item.ad_type === type);
+    const source = adminAdsCache.find(item => item.provider === "Monetag" && item.ad_type === "spin_rewarded");
+    let cfg = {}, sourceCfg = {};
+    try { cfg = JSON.parse(ad?.settings_json || "{}"); } catch {}
+    try { sourceCfg = JSON.parse(source?.settings_json || "{}"); } catch {}
+    $("#adminAdEditor").hidden = false;
+    $("#adminAdEditorTitle").textContent = ({
+      spin_rewarded:"Daily Spin Ad Settings",
+      rewarded:"Standalone Rewarded Ad Settings",
+      in_app_interstitial:"Hourly In-App Ad Settings",
+      direct_link:"Adsterra Direct Link Settings"
+    })[type] || "Ad Placement Settings";
+    $("#adminAdProvider").value = provider;
+    $("#adminAdType").value = type;
+    $("#adminAdName").value = ad?.name || ({
+      spin_rewarded:"Daily Spin Rewarded Ad",
+      rewarded:"Standalone Rewarded Ad",
+      in_app_interstitial:"Hourly In-App Ad",
+      direct_link:"Adsterra Direct Link"
+    })[type];
+    $("#adminAdUrl").value = ad?.direct_link_url || "";
+    $("#adminAdPlacement").value = ad?.placement_id || source?.placement_id || "";
+    $("#adminAdSdkUrl").value = cfg.sdk_script_url || sourceCfg.sdk_script_url || "";
+    $("#adminAdCooldown").value = ad?.cooldown_hours ?? (type === "in_app_interstitial" ? 1 : 24);
+    $("#adminAdDailyLimit").value = ad?.daily_limit ?? (type === "in_app_interstitial" ? 24 : 1);
+    $("#adminAdReward").value = ad?.reward_coins ?? (type === "rewarded" ? 10 : 0);
+    $("#adminAdEnabled").checked = Number(ad?.enabled || 0) === 1;
+    $("#adminAdMessage").textContent = ad ? "Editing saved settings for " + ad.name : "New placement: configure the details, then save.";
+  }
   async function loadAdminAds(user) {
     const data = await apiRequest(user, "/api/admin/ads");
+    adminAdsCache = data.ads || [];
     const list = $("#adminAdsList"); list.replaceChildren();
-    if (!data.ads.length) { list.textContent = "No ad placements configured."; return; }
-    data.ads.forEach(ad => {
+    if (!adminAdsCache.length) { list.textContent = "No ad placements configured."; return; }
+    adminAdsCache.forEach(ad => {
       const row = document.createElement("div"); row.className = "withdrawal-history-row";
       const label = document.createElement("span");
-      label.textContent = `${ad.provider} · ${ad.ad_type} · ${ad.name} · ${ad.enabled ? "ENABLED" : "DISABLED"} · cooldown ${ad.cooldown_hours}h · daily ${ad.daily_limit}`;
+      label.textContent = `${ad.provider} · ${ad.ad_type} · ${ad.name} · ${ad.enabled ? "ENABLED" : "DISABLED"} · cooldown ${ad.cooldown_hours}h · daily ${ad.daily_limit} · reward ${Number(ad.reward_coins).toLocaleString()} Coins`;
       const edit = document.createElement("button"); edit.type = "button"; edit.className = "open-button"; edit.textContent = "Edit";
-      edit.addEventListener("click", () => {
-        $("#adminAdEditor").hidden = false;
-        $("#adminAdProvider").value = ad.provider;
-        $("#adminAdType").value = ad.ad_type;
-        $("#adminAdName").value = ad.name || "";
-        $("#adminAdUrl").value = ad.direct_link_url || "";
-        $("#adminAdPlacement").value = ad.placement_id || "";
-        let cfg={};try{cfg=JSON.parse(ad.settings_json||"{}");}catch{}
-        $("#adminAdSdkUrl").value = cfg.sdk_script_url || "";
-        $("#adminAdCooldown").value = ad.cooldown_hours;
-        $("#adminAdDailyLimit").value = ad.daily_limit;
-        $("#adminAdReward").value = ad.reward_coins;
-        $("#adminAdEnabled").checked = Number(ad.enabled) === 1;
-        $("#adminAdMessage").textContent = "Editing " + ad.name;
-      });
+      edit.addEventListener("click", () => openAdminAdEditor(ad.ad_type, ad));
       row.append(label,edit); list.appendChild(row);
     });
   }
   document.querySelectorAll("[data-ad-config]").forEach(button => {
-    button.addEventListener("click", () => {
-      const type = button.dataset.adConfig;
-      const provider = type === "direct_link" ? "Adsterra" : "Monetag";
-      $("#adminAdEditor").hidden = false;
-      $("#adminAdProvider").value = provider;
-      $("#adminAdType").value = type;
-      $("#adminAdName").value = ({spin_rewarded:"Daily Spin Rewarded Ad",rewarded:"Standalone Rewarded Ad",in_app_interstitial:"Hourly In-App Ad",direct_link:"Adsterra Direct Link"})[type];
-      $("#adminAdCooldown").value = type === "in_app_interstitial" ? 1 : 24;
-      $("#adminAdDailyLimit").value = type === "in_app_interstitial" ? 24 : 1;
-      $("#adminAdReward").value = type === "rewarded" ? 10 : 0;
-      $("#adminAdMessage").textContent = "Editing " + button.textContent.trim();
-    });
+    button.addEventListener("click", () => openAdminAdEditor(button.dataset.adConfig));
   });
   $("#adminAdProvider").addEventListener("change", () => {
     $("#adminAdType").value = $("#adminAdProvider").value === "Adsterra" ? "direct_link" : "rewarded";
