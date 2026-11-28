@@ -1147,6 +1147,7 @@
   let spinRewardOptions = [];
   let spinRotation = 0;
   let monetagSettingId = null, monetagZone = null, monetagSdkUrl = null;
+  let rewardedAdSettingId = null, rewardedAdZone = null, rewardedAdSdkUrl = null;
   let monetagInterstitial = null, interstitialTimer = null;
   const monetagSdkPromises = new Map();
   async function loadMonetagSdk(zone = monetagZone, sdkUrl = monetagSdkUrl) {
@@ -1183,17 +1184,22 @@
   async function loadAdPlacements(user) {
     try {
       const data = await apiRequest(user, "/api/ads/placements");
+      const spinRewarded = data.ads?.find(item => item.provider === "Monetag" && item.ad_type === "spin_rewarded");
       const rewarded = data.ads?.find(item => item.provider === "Monetag" && item.ad_type === "rewarded");
       monetagInterstitial = data.ads?.find(item => item.provider === "Monetag" && item.ad_type === "in_app_interstitial") || null;
       if (interstitialTimer) clearTimeout(interstitialTimer);
       if (monetagInterstitial) interstitialTimer = setTimeout(runHourlyMonetagInterstitial, 60 * 60 * 1000);
-      monetagSettingId = rewarded?.id || null;
-      monetagZone = rewarded?.placement_id || null;
-      try { monetagSdkUrl = JSON.parse(rewarded?.settings_json || "{}").sdk_script_url || null; } catch { monetagSdkUrl = null; }
-      $("#monetagCard").hidden = !(monetagSettingId && monetagZone && monetagSdkUrl);
+      monetagSettingId = spinRewarded?.id || null;
+      monetagZone = spinRewarded?.placement_id || null;
+      try { monetagSdkUrl = JSON.parse(spinRewarded?.settings_json || "{}").sdk_script_url || null; } catch { monetagSdkUrl = null; }
+      rewardedAdSettingId = rewarded?.id || null;
+      rewardedAdZone = rewarded?.placement_id || null;
+      try { rewardedAdSdkUrl = JSON.parse(rewarded?.settings_json || "{}").sdk_script_url || null; } catch { rewardedAdSdkUrl = null; }
+      $("#monetagCard").hidden = !(rewardedAdSettingId && rewardedAdZone && rewardedAdSdkUrl);
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = !monetagSettingId;
     } catch (error) {
       monetagSettingId = null; monetagZone = null; monetagSdkUrl = null; monetagInterstitial = null;
+      rewardedAdSettingId = null; rewardedAdZone = null; rewardedAdSdkUrl = null;
       if (interstitialTimer) clearTimeout(interstitialTimer);
       $("#monetagCard").hidden = true;
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = true;
@@ -1201,12 +1207,12 @@
   }
   $("#monetagButton").addEventListener("click", async () => {
     const button = $("#monetagButton"), message = $("#monetagMessage");
-    if (!monetagSettingId || !monetagZone || !monetagSdkUrl || button.disabled) return;
+    if (!rewardedAdSettingId || !rewardedAdZone || !rewardedAdSdkUrl || button.disabled) return;
     button.disabled = true; message.textContent = "Preparing verified ad...";
     try {
-      const event = await apiRequest(auth.currentUser, "/api/ads/monetag/start", "POST", { ad_setting_id: monetagSettingId });
-      await loadMonetagSdk(monetagZone, monetagSdkUrl);
-      const show = window["show_" + monetagZone];
+      const event = await apiRequest(auth.currentUser, "/api/ads/monetag/start", "POST", { ad_setting_id: rewardedAdSettingId });
+      await loadMonetagSdk(rewardedAdZone, rewardedAdSdkUrl);
+      const show = window["show_" + rewardedAdZone];
       if (typeof show !== "function") throw new Error("Monetag ad function is unavailable.");
       const result = await show({ ymid: event.ymid, requestVar: "islandora_reward_button" });
       if (result?.reward_event_type === "valued") {
@@ -1218,9 +1224,9 @@
         }
         if (status?.status === "credited") {
           await loadGameState(auth.currentUser);
-          message.textContent = "Verified! " + Number(status.reward_coins).toLocaleString() + " Coins added to your wallet.";
+          message.textContent = "Verified! " + Number(status.reward_coins).toLocaleString() + " Coins added to your balance.";
         } else {
-          message.textContent = "Monetag confirmed the ad; server postback is still pending. Your wallet will update after verification.";
+          message.textContent = "Monetag callback pending. Coins will be credited after server verification.";
         }
       } else {
         message.textContent = "No valued impression was confirmed. No Coins were awarded.";
@@ -1462,6 +1468,7 @@
       label.textContent = `${ad.provider} · ${ad.ad_type} · ${ad.name} · ${ad.enabled ? "ENABLED" : "DISABLED"} · cooldown ${ad.cooldown_hours}h · daily ${ad.daily_limit}`;
       const edit = document.createElement("button"); edit.type = "button"; edit.className = "open-button"; edit.textContent = "Edit";
       edit.addEventListener("click", () => {
+        $("#adminAdEditor").hidden = false;
         $("#adminAdProvider").value = ad.provider;
         $("#adminAdType").value = ad.ad_type;
         $("#adminAdName").value = ad.name || "";
@@ -1478,6 +1485,20 @@
       row.append(label,edit); list.appendChild(row);
     });
   }
+  document.querySelectorAll("[data-ad-config]").forEach(button => {
+    button.addEventListener("click", () => {
+      const type = button.dataset.adConfig;
+      const provider = type === "direct_link" ? "Adsterra" : "Monetag";
+      $("#adminAdEditor").hidden = false;
+      $("#adminAdProvider").value = provider;
+      $("#adminAdType").value = type;
+      $("#adminAdName").value = ({spin_rewarded:"Daily Spin Rewarded Ad",rewarded:"Standalone Rewarded Ad",in_app_interstitial:"Hourly In-App Ad",direct_link:"Adsterra Direct Link"})[type];
+      $("#adminAdCooldown").value = type === "in_app_interstitial" ? 1 : 24;
+      $("#adminAdDailyLimit").value = type === "in_app_interstitial" ? 24 : 1;
+      $("#adminAdReward").value = type === "rewarded" ? 10 : 0;
+      $("#adminAdMessage").textContent = "Editing " + button.textContent.trim();
+    });
+  });
   $("#adminAdProvider").addEventListener("change", () => {
     $("#adminAdType").value = $("#adminAdProvider").value === "Adsterra" ? "direct_link" : "rewarded";
     $("#adminAdCooldown").value = 24; $("#adminAdDailyLimit").value = 1;
