@@ -1338,8 +1338,13 @@
   $("#spinCheckButton").addEventListener("click", async () => {
     const button = $("#spinCheckButton");
     button.disabled = true;
-    try { await loadSpinState(auth.currentUser); }
-    finally { button.disabled = false; }
+    try {
+      for (let i = 0; i < 8; i++) {
+        const state = await loadSpinState(auth.currentUser);
+        if (state?.attempt?.status === "verified" || state?.attempt?.status === "claimed") break;
+        if (i < 7) await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+    } finally { button.disabled = false; }
   });
 
   $("#spinAdButton").addEventListener("click", async () => {
