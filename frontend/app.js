@@ -1202,6 +1202,7 @@
       $("#monetagRewardCoins").textContent = Number(rewarded?.reward_coins || 0).toLocaleString() + " Coins";
       try { rewardedAdSdkUrl = JSON.parse(rewarded?.settings_json || "{}").sdk_script_url || null; } catch { rewardedAdSdkUrl = null; }
       $("#monetagCard").hidden = !(rewardedAdSettingId && rewardedAdZone && rewardedAdSdkUrl);
+      if (auth.currentUser) await loadMonetagRewardClaims(auth.currentUser);
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = !monetagSettingId;
     } catch (error) {
       monetagSettingId = null; monetagZone = null; monetagSdkUrl = null; monetagInterstitial = null;
@@ -1209,9 +1210,33 @@
       $("#monetagRewardCoins").textContent = "— Coins";
       if (interstitialTimer) clearTimeout(interstitialTimer);
       $("#monetagCard").hidden = true;
+      $("#monetagClaimButton").hidden = true;
+      $("#monetagPendingInfo").hidden = true;
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = true;
     }
   }
+  async function loadMonetagRewardClaims(user) {
+    const data = await apiRequest(user, "/api/ads/monetag/claims");
+    const amount = Number(data.pending_coins || 0);
+    $("#monetagPendingCoins").textContent = amount.toLocaleString();
+    $("#monetagClaimButton").hidden = amount <= 0;
+    $("#monetagPendingInfo").hidden = amount <= 0;
+    return data;
+  }
+  $("#monetagClaimButton").addEventListener("click", async () => {
+    const button = $("#monetagClaimButton"), message = $("#monetagMessage");
+    button.disabled = true;
+    try {
+      const result = await apiRequest(auth.currentUser, "/api/ads/monetag/claim", "POST", {});
+      await loadGameState(auth.currentUser);
+      await loadMonetagRewardClaims(auth.currentUser);
+      message.textContent = "Claimed " + Number(result.coins_added || 0).toLocaleString() + " Coins to your balance.";
+    } catch (error) {
+      message.textContent = error.message || "Could not claim Rewarded Ad Coins.";
+      await loadMonetagRewardClaims(auth.currentUser).catch(() => {});
+    } finally { button.disabled = false; }
+  });
+
   $("#monetagButton").addEventListener("click", async () => {
     const button = $("#monetagButton"), message = $("#monetagMessage");
     if (!rewardedAdSettingId || !rewardedAdZone || !rewardedAdSdkUrl || button.disabled) return;
@@ -1228,9 +1253,11 @@
         if (status.status === "credited" || status.status === "ignored") break;
         await new Promise(resolve => setTimeout(resolve, 1500));
       }
-      if (status?.status === "credited") {
-        await loadGameState(auth.currentUser);
-        message.textContent = "Verified! " + Number(status.reward_coins).toLocaleString() + " Coins added to your balance.";
+      if (status?.status === "claimable") {
+        await loadMonetagRewardClaims(auth.currentUser);
+        message.textContent = "Verified! " + Number(status.reward_coins).toLocaleString() + " Coins are ready to claim below.";
+      } else if (status?.status === "claimed" || status?.status === "credited") {
+        message.textContent = "This Rewarded Ad reward has already been claimed.";
       } else if (status?.status === "ignored") {
         message.textContent = "Monetag did not value this impression. No Coins were awarded.";
       } else if (status?.reward_event_type === "non_valued") {
