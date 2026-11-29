@@ -1245,12 +1245,12 @@
   $("#monetagButton").addEventListener("click", async () => {
     const button = $("#monetagButton"), message = $("#monetagMessage");
     if (!rewardedAdSettingId || !rewardedAdZone || !rewardedAdSdkUrl || button.disabled) return;
-    button.disabled = true; message.textContent = "Preparing verified ad...";
+    button.disabled = true; message.textContent = "Preparing ad...";
     try {
       const event = await apiRequest(auth.currentUser, "/api/ads/monetag/start", "POST", { ad_setting_id: rewardedAdSettingId });
       await loadMonetagSdk(rewardedAdZone, rewardedAdSdkUrl);
       const show = window["show_" + rewardedAdZone];
-      if (typeof show !== "function") throw new Error("Monetag ad function is unavailable.");
+      if (typeof show !== "function") throw new Error("Ad is temporarily unavailable. Please try again later.");
       await show({ ymid: event.ymid, requestVar: "islandora_reward_button" });
       let status = null;
       for (let attempt = 0; attempt < 10; attempt++) {
@@ -1264,14 +1264,14 @@
       } else if (status?.status === "claimed" || status?.status === "credited") {
         message.textContent = "This Rewarded Ad reward has already been claimed.";
       } else if (status?.status === "ignored") {
-        message.textContent = "Monetag did not value this impression. No Coins were awarded.";
+        message.textContent = "This ad did not qualify for a reward. Please try again later.";
       } else if (status?.reward_event_type === "non_valued") {
-        message.textContent = "Monetag marked this impression non-valued (unpaid). No Coins are awarded for it. Test rewarded ads inside the Islandora Telegram Mini App; a later valued callback is still accepted.";
+        message.textContent = "No reward was earned from this ad. Please try again later.";
       } else {
-        message.textContent = "Monetag callback is pending. Use Check Verification shortly; Coins are added only after server confirmation.";
+        message.textContent = "Your reward is being processed. Please check again shortly.";
       }
     } catch (error) {
-      message.textContent = error.message || "Ad unavailable. Please try again later.";
+      message.textContent = /cooldown or daily limit reached/i.test(error.message || "") ? "You have reached today’s ad limit." : (error.message || "Ad is temporarily unavailable. Please try again later.");
     } finally {
       button.disabled = false;
     }
@@ -1335,18 +1335,18 @@
       if (!attempt) {
         $("#spinRewardValue").textContent = "—";
         $("#spinMessage").textContent = data.enabled
-          ? "One spin is available today. The reward unlocks only after Monetag verifies a valued rewarded impression."
+          ? "One spin is available today. Watch the ad to unlock your reward."
           : (data.reason || "Daily Spin is currently unavailable.");
       } else {
         $("#spinRewardValue").textContent = Number(attempt.reward_coins).toLocaleString() + " Coins";
         if (attempt.status === "locked" && !attempt.ad_opened_at) {
-          $("#spinMessage").textContent = "LOCKED REWARD — Watch the Monetag rewarded ad to verify your reward.";
+          $("#spinMessage").textContent = "Watch the ad to unlock your reward.";
         } else if (attempt.status === "locked" && data.ad_event?.reward_event_type === "non_valued") {
-          $("#spinMessage").textContent = "MONETAG MARKED THIS AD NON-VALUED — No Coins can be unlocked for this view. Test the Mini App inside Telegram; the reward unlocks only after a valued server confirmation.";
+          $("#spinMessage").textContent = "This ad did not qualify for a reward. Please try again later.";
         } else if (attempt.status === "locked") {
-          $("#spinMessage").textContent = "LOCKED REWARD — Waiting for Monetag server verification.";
+          $("#spinMessage").textContent = "Your reward is being processed. Please check again shortly.";
         } else if (attempt.status === "verified") {
-          $("#spinMessage").textContent = "MONETAG VERIFIED — Claim your " + Number(attempt.reward_coins).toLocaleString() + " Coins.";
+          $("#spinMessage").textContent = "Your " + Number(attempt.reward_coins).toLocaleString() + " Coins are ready to claim.";
         } else {
           $("#spinMessage").textContent = "REWARD CLAIMED — Your next spin is available tomorrow.";
         }
@@ -1400,10 +1400,10 @@
       const show = window["show_" + monetagZone];
       if (typeof show !== "function") throw new Error("Monetag rewarded ad is unavailable.");
       await show({ ymid: event.ymid, requestVar: "islandora_daily_spin" });
-      $("#spinMessage").textContent = "Ad session finished. Waiting for Monetag's server-side valued confirmation.";
+      $("#spinMessage").textContent = "Ad finished. Your reward is being processed.";
       await loadSpinState(auth.currentUser);
     } catch (error) {
-      $("#spinMessage").textContent = error.message || "Monetag ad could not be started.";
+      $("#spinMessage").textContent = error.message || "Ad is temporarily unavailable. Please try again later.";
     } finally {
       button.disabled = false;
     }
