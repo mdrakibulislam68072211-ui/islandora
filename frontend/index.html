@@ -657,10 +657,14 @@
           <div class="wallet-exchange-card" id="monetagCard" hidden>
             <h3>🎁 Rewarded Ad</h3>
             <p>Watch an ad and earn <strong id="monetagRewardCoins">— Coins</strong>. Claim your Coins after watching.</p>
-            <p id="monetagPendingInfo" hidden>🪙 Pending Rewards: <strong id="monetagPendingCoins">0</strong> Coins</p>
-            <button class="claim-button" id="monetagClaimButton" type="button" hidden>CLAIM REWARDED COINS</button>
-            <button class="open-button" id="monetagButton" type="button">Watch Ad for Coins</button>
-            <small id="monetagMessage"></small>
+            <div class="rewarded-watch-area">
+              <button class="open-button" id="monetagButton" type="button">Watch Ad for Coins</button>
+            </div>
+            <div class="rewarded-claim-area" id="monetagClaimArea">
+              <p id="monetagPendingInfo" hidden>🪙 Pending Rewards: <strong id="monetagPendingCoins">0</strong> Coins</p>
+              <button class="claim-button" id="monetagClaimButton" type="button" hidden>Claim Coins</button>
+            </div>
+            <small id="monetagMessage" class="rewarded-status-message"></small>
           </div>
         </section>
 
