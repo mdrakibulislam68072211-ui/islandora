@@ -1209,9 +1209,11 @@
       rewardedAdSettingId = null; rewardedAdZone = null; rewardedAdSdkUrl = null;
       $("#monetagRewardCoins").textContent = "— Coins";
       if (interstitialTimer) clearTimeout(interstitialTimer);
+      $("#monetagButton").hidden = true;
       $("#monetagCard").hidden = true;
       $("#monetagClaimButton").hidden = true;
       $("#monetagPendingInfo").hidden = true;
+      if (auth.currentUser) loadMonetagRewardClaims(auth.currentUser).catch(() => {});
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = true;
     }
   }
@@ -1221,6 +1223,9 @@
     $("#monetagPendingCoins").textContent = amount.toLocaleString();
     $("#monetagClaimButton").hidden = amount <= 0;
     $("#monetagPendingInfo").hidden = amount <= 0;
+    const configured = !!(rewardedAdSettingId && rewardedAdZone && rewardedAdSdkUrl);
+    $("#monetagButton").hidden = !configured;
+    $("#monetagCard").hidden = !(configured || amount > 0);
     return data;
   }
   $("#monetagClaimButton").addEventListener("click", async () => {
