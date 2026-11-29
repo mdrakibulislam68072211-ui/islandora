@@ -1487,7 +1487,6 @@
     $("#adminAdsterraFields").hidden = provider !== "Adsterra";
     $("#adminMonetagFields").hidden = provider !== "Monetag";
     $("#adminAdRewardField").hidden = type !== "rewarded";
-    $("#adminAdLimits").hidden = type === "in_app_interstitial" ? false : false;
     $("#adminAdName").value = ad?.name || ({
       spin_rewarded:"Daily Spin Rewarded Ad",
       rewarded:"Standalone Rewarded Ad",
