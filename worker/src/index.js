@@ -467,7 +467,8 @@ async function claimMonetagRewards(env,uid){
         .bind(key,uid,uid,key,uid)
     ]);
     const claimed=Number(r[0]?.meta?.changes||0);
-    const coins=Number(await env.DB.prepare("SELECT amount FROM wallet_transactions WHERE idempotency_key=? AND firebase_uid=? AND transaction_type='monetag_ad_reward_claim'").bind(key,uid).first()?.amount||0);
+    const claimTx=await env.DB.prepare("SELECT amount FROM wallet_transactions WHERE idempotency_key=? AND firebase_uid=? AND transaction_type='monetag_ad_reward_claim'").bind(key,uid).first();
+    const coins=Number(claimTx?.amount||0);
     if(!claimed||coins<=0)return json({success:false,error:"No verified Rewarded Ad Coins are waiting to be claimed"},409);
     return json({success:true,claimed_count:claimed,coins_added:coins});
   }catch(e){console.error(e);return json({success:false,error:"Reward claim failed"},500);}
