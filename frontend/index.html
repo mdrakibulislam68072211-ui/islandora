@@ -765,16 +765,29 @@
             </div>
             <div id="adminAdEditor" hidden>
               <h4 id="adminAdEditorTitle">Ad Placement Settings</h4>
-              <label for="adminAdProvider">Provider</label>
-              <select id="adminAdProvider"><option>Adsterra</option><option>Monetag</option></select>
-              <label for="adminAdType">Placement type</label><select id="adminAdType"><option value="direct_link">Adsterra Direct Link</option><option value="spin_rewarded">Daily Spin Rewarded Interstitial</option><option value="rewarded">Standalone Rewarded Ad</option><option value="in_app_interstitial">Monetag In-App Interstitial</option></select>
+              <input id="adminAdProvider" type="hidden">
+              <input id="adminAdType" type="hidden">
               <label for="adminAdName">Ad name</label><input id="adminAdName" type="text" maxlength="100">
-              <label for="adminAdUrl">Adsterra direct link (HTTPS)</label><input id="adminAdUrl" type="url" placeholder="https://...">
-              <label for="adminAdPlacement">Monetag zone ID</label><input id="adminAdPlacement" type="text" inputmode="numeric">
-              <label for="adminAdSdkUrl">Monetag SDK script URL</label><input id="adminAdSdkUrl" type="url" placeholder="https://.../sdk.js">
-              <label for="adminAdCooldown">Cooldown hours</label><input id="adminAdCooldown" type="number" min="0" max="720" value="24">
-              <label for="adminAdDailyLimit">Daily limit</label><input id="adminAdDailyLimit" type="number" min="0" max="1000" value="1">
-              <label for="adminAdReward">Reward Coins</label><input id="adminAdReward" type="number" min="0" value="0">
+              <div id="adminAdsterraFields" hidden>
+                <label for="adminAdUrl">Adsterra Direct Link URL (HTTPS)</label>
+                <input id="adminAdUrl" type="url" placeholder="Paste Adsterra direct link">
+              </div>
+              <div id="adminMonetagFields" hidden>
+                <label for="adminAdPlacement">Monetag Zone ID</label>
+                <input id="adminAdPlacement" type="text" inputmode="numeric" placeholder="123456">
+                <label for="adminAdSdkUrl">Monetag SDK Script URL</label>
+                <input id="adminAdSdkUrl" type="url" placeholder="https://libtl.com/sdk.js">
+              </div>
+              <div id="adminAdLimits">
+                <label for="adminAdCooldown">Cooldown (hours)</label>
+                <input id="adminAdCooldown" type="number" min="0" max="720" value="24">
+                <label for="adminAdDailyLimit">Daily Limit</label>
+                <input id="adminAdDailyLimit" type="number" min="0" max="1000" value="1">
+              </div>
+              <div id="adminAdRewardField" hidden>
+                <label for="adminAdReward">Reward Coins per verified ad</label>
+                <input id="adminAdReward" type="number" min="0" value="10">
+              </div>
               <label><input id="adminAdEnabled" type="checkbox"> Enable this ad placement</label>
               <button class="open-button" id="adminSaveAd" type="button">Save This Ad Setting</button>
               <small id="adminAdMessage"></small>
