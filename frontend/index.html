@@ -656,7 +656,9 @@
           </div>
           <div class="wallet-exchange-card" id="monetagCard" hidden>
             <h3>🎁 Rewarded Ad</h3>
-            <p>Watch a Monetag rewarded ad to earn <strong id="monetagRewardCoins">— Coins</strong>. Coins are added only after Monetag confirms a valued impression on the server.</p>
+            <p>Watch a Monetag rewarded ad to earn <strong id="monetagRewardCoins">— Coins</strong>. Verified Coins stay here until you claim them.</p>
+            <p id="monetagPendingInfo" hidden>🪙 Pending Rewards: <strong id="monetagPendingCoins">0</strong> Coins</p>
+            <button class="claim-button" id="monetagClaimButton" type="button" hidden>CLAIM REWARDED COINS</button>
             <button class="open-button" id="monetagButton" type="button">Watch Ad for Coins</button>
             <small id="monetagMessage"></small>
           </div>
