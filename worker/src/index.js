@@ -459,17 +459,17 @@ async function claimMonetagRewards(env,uid){
   const key="monetag_rewards_claim:"+crypto.randomUUID();
   try{
     const r=await env.DB.batch([
-      env.DB.prepare("UPDATE monetag_reward_events SET status='claimed' WHERE firebase_uid=? AND purpose='wallet' AND status='claimable'").bind(uid),
-      env.DB.prepare("INSERT INTO wallet_transactions(id,firebase_uid,currency,amount,transaction_type,description,reference_id,idempotency_key) SELECT ?,?,'Coins',?,'monetag_ad_reward_claim','Claimed verified Monetag rewarded ads',?,? WHERE changes()>0")
-        .bind(crypto.randomUUID(),uid,0,"batch",key),
-      env.DB.prepare("UPDATE wallet_transactions SET amount=(SELECT COALESCE(SUM(reward_coins),0) FROM monetag_reward_events WHERE firebase_uid=? AND purpose='wallet' AND status='claimed' AND credited_at>=datetime('now','-1 minute')) WHERE idempotency_key=?")
-        .bind(uid,key),
-      env.DB.prepare("UPDATE users SET coins=coins+(SELECT COALESCE(SUM(reward_coins),0) FROM monetag_reward_events WHERE firebase_uid=? AND purpose='wallet' AND status='claimed' AND credited_at>=datetime('now','-1 minute')) WHERE firebase_uid=? AND EXISTS(SELECT 1 FROM wallet_transactions WHERE idempotency_key=? AND amount>0)")
-        .bind(uid,uid,key)
+      env.DB.prepare("UPDATE monetag_reward_events SET status='claiming' WHERE firebase_uid=? AND purpose='wallet' AND status='claimable'").bind(uid),
+      env.DB.prepare("INSERT INTO wallet_transactions(id,firebase_uid,currency,amount,transaction_type,description,reference_id,idempotency_key) SELECT ?,?,'Coins',SUM(reward_coins),'monetag_ad_reward_claim','Claimed verified Monetag rewarded ads',?,? FROM monetag_reward_events WHERE firebase_uid=? AND purpose='wallet' AND status='claiming' HAVING COUNT(*)>0")
+        .bind(crypto.randomUUID(),uid,key,key,uid),
+      env.DB.prepare("UPDATE monetag_reward_events SET status='claimed' WHERE firebase_uid=? AND purpose='wallet' AND status='claiming'").bind(uid),
+      env.DB.prepare("UPDATE users SET coins=coins+(SELECT amount FROM wallet_transactions WHERE idempotency_key=? AND firebase_uid=? AND transaction_type='monetag_ad_reward_claim') WHERE firebase_uid=? AND EXISTS(SELECT 1 FROM wallet_transactions WHERE idempotency_key=? AND firebase_uid=? AND amount>0)")
+        .bind(key,uid,uid,key,uid)
     ]);
-    const amount=Number(r[0]?.meta?.changes||0);
-    if(!amount)return json({success:false,error:"No verified Rewarded Ad Coins are waiting to be claimed"},409);
-    return json({success:true,claimed_count:amount,coins_added:Number(r[1]?.meta?.changes||0)});
+    const claimed=Number(r[0]?.meta?.changes||0);
+    const coins=Number(r[1]?.meta?.changes||0);
+    if(!claimed||!coins)return json({success:false,error:"No verified Rewarded Ad Coins are waiting to be claimed"},409);
+    return json({success:true,claimed_count:claimed,coins_added:coins});
   }catch(e){console.error(e);return json({success:false,error:"Reward claim failed"},500);}
 }
 async function listAdPlacements(env,uid){
