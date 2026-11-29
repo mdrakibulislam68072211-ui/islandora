@@ -1228,6 +1228,32 @@
     $("#monetagCard").hidden = !(configured || amount > 0);
     return data;
   }
+  async function watchMonetagRewardStatus(user, ymid, messageEl) {
+    const startedAt = Date.now();
+    let attempt = 0;
+    while (Date.now() - startedAt < 90000) {
+      try {
+        const status = await apiRequest(user, "/api/ads/monetag/status?ymid=" + encodeURIComponent(ymid));
+        if (status.status === "claimable") {
+          await loadMonetagRewardClaims(user);
+          if (messageEl) messageEl.textContent = Number(status.reward_coins).toLocaleString() + " Coins are ready to claim.";
+          return;
+        }
+        if (status.status === "claimed" || status.status === "credited") {
+          if (messageEl) messageEl.textContent = "Your reward has already been claimed.";
+          return;
+        }
+        if (status.status === "ignored" || status.reward_event_type === "non_valued") {
+          if (messageEl) messageEl.textContent = "This ad did not qualify for a reward. Please try again later.";
+          return;
+        }
+      } catch (_) {}
+      attempt++;
+      await new Promise(resolve => setTimeout(resolve, attempt <= 10 ? 600 : 1800));
+    }
+    if (messageEl) messageEl.textContent = "Your reward is still processing. It will appear here automatically when ready.";
+  }
+
   $("#monetagClaimButton").addEventListener("click", async () => {
     const button = $("#monetagClaimButton"), message = $("#monetagMessage");
     button.disabled = true;
@@ -1252,24 +1278,9 @@
       const show = window["show_" + rewardedAdZone];
       if (typeof show !== "function") throw new Error("Ad is temporarily unavailable. Please try again later.");
       await show({ ymid: event.ymid, requestVar: "islandora_reward_button" });
-      let status = null;
-      for (let attempt = 0; attempt < 10; attempt++) {
-        status = await apiRequest(auth.currentUser, "/api/ads/monetag/status?ymid=" + encodeURIComponent(event.ymid));
-        if (status.status === "credited" || status.status === "ignored") break;
-        await new Promise(resolve => setTimeout(resolve, 1500));
-      }
-      if (status?.status === "claimable") {
-        await loadMonetagRewardClaims(auth.currentUser);
-        message.textContent = "Verified! " + Number(status.reward_coins).toLocaleString() + " Coins are ready to claim below.";
-      } else if (status?.status === "claimed" || status?.status === "credited") {
-        message.textContent = "This Rewarded Ad reward has already been claimed.";
-      } else if (status?.status === "ignored") {
-        message.textContent = "This ad did not qualify for a reward. Please try again later.";
-      } else if (status?.reward_event_type === "non_valued") {
-        message.textContent = "No reward was earned from this ad. Please try again later.";
-      } else {
-        message.textContent = "Your reward is being processed. Please check again shortly.";
-      }
+      message.textContent = "Ad finished. Your Coins will appear here shortly.";
+      // Keep the Watch button responsive; verification continues independently.
+      watchMonetagRewardStatus(auth.currentUser, event.ymid, message);
     } catch (error) {
       message.textContent = /cooldown or daily limit reached/i.test(error.message || "") ? "You have reached today’s ad limit." : (error.message || "Ad is temporarily unavailable. Please try again later.");
     } finally {
