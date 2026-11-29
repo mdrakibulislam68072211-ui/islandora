@@ -1237,7 +1237,7 @@
       await loadMonetagRewardClaims(auth.currentUser);
       message.textContent = "Claimed " + Number(result.coins_added || 0).toLocaleString() + " Coins to your balance.";
     } catch (error) {
-      message.textContent = error.message || "Could not claim Rewarded Ad Coins.";
+      message.textContent = "Could not claim your Coins. Please try again.";
       await loadMonetagRewardClaims(auth.currentUser).catch(() => {});
     } finally { button.disabled = false; }
   });
@@ -1357,7 +1357,7 @@
       $("#spinAdButton").hidden = true;
       $("#spinCheckButton").hidden = true;
       $("#spinClaimButton").hidden = true;
-      $("#spinMessage").textContent = error.message || "Daily Spin status unavailable.";
+      $("#spinMessage").textContent = "Daily Spin is temporarily unavailable. Please try again later.";
     }
   }
 
