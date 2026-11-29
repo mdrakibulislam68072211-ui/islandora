@@ -451,9 +451,11 @@ async function monetagPostback(req,env){
 }
 async function monetagRewardStatus(env,uid,ymid){
   if(!/^[0-9a-f-]{36}$/i.test(ymid))return json({success:false,error:"Invalid ad event"},400);
-  const row=await env.DB.prepare("SELECT status,reward_coins FROM monetag_reward_events WHERE ymid=? AND firebase_uid=?").bind(ymid,uid).first();
+  const row=await env.DB.prepare("SELECT status,reward_coins,event_type,reward_event_type,estimated_price FROM monetag_reward_events WHERE ymid=? AND firebase_uid=?").bind(ymid,uid).first();
   if(!row)return json({success:false,error:"Ad event not found"},404);
-  return json({success:true,status:row.status,reward_coins:row.status==="credited"?Number(row.reward_coins):0});
+  return json({success:true,status:row.status,reward_coins:row.status==="credited"?Number(row.reward_coins):0,
+    event_type:row.event_type||null,reward_event_type:row.reward_event_type||null,
+    estimated_price:row.estimated_price||null});
 }
 async function listAdPlacements(env,uid){
   const {results=[]}=await env.DB.prepare("SELECT id,provider,ad_type,name,placement_id,settings_json,cooldown_hours,daily_limit,reward_coins FROM ad_settings WHERE enabled=1 ORDER BY provider").all();
@@ -504,10 +506,13 @@ async function spinState(env,uid){
   ]);
   let sdkUrl="";try{sdkUrl=JSON.parse(ad?.settings_json||"{}").sdk_script_url||"";}catch{}
   const verificationReady=!!env.MONETAG_POSTBACK_SECRET&&!!ad?.placement_id&&!!sdkUrl;
+  const adEvent=attempt?.monetag_ymid
+    ? await env.DB.prepare("SELECT event_type,reward_event_type,estimated_price FROM monetag_reward_events WHERE ymid=? AND firebase_uid=? AND purpose='spin'").bind(attempt.monetag_ymid,uid).first()
+    : null;
   return json({success:true,enabled:Number(settings?.enabled||0)===1&&verificationReady,verification_ready:verificationReady,
     reason:!verificationReady?"Monetag Rewarded Ad and server postback are not configured":null,
     monetag_setting_id:ad?.id||null,placement_id:ad?.placement_id||null,sdk_script_url:sdkUrl||null,
-    daily_limit:1,remaining_spins:attempt?0:1,attempt:attempt||null,reward_options:options.results||[]});
+    daily_limit:1,remaining_spins:attempt?0:1,attempt:attempt||null,ad_event:adEvent||null,reward_options:options.results||[]});
 }
 async function spinNow(env,uid,b){
   const key=b?.idempotency_key;
