@@ -1484,6 +1484,10 @@
     })[type] || "Ad Placement Settings";
     $("#adminAdProvider").value = provider;
     $("#adminAdType").value = type;
+    $("#adminAdsterraFields").hidden = provider !== "Adsterra";
+    $("#adminMonetagFields").hidden = provider !== "Monetag";
+    $("#adminAdRewardField").hidden = type !== "rewarded";
+    $("#adminAdLimits").hidden = type === "in_app_interstitial" ? false : false;
     $("#adminAdName").value = ad?.name || ({
       spin_rewarded:"Daily Spin Rewarded Ad",
       rewarded:"Standalone Rewarded Ad",
@@ -1516,17 +1520,8 @@
   document.querySelectorAll("[data-ad-config]").forEach(button => {
     button.addEventListener("click", () => openAdminAdEditor(button.dataset.adConfig));
   });
-  $("#adminAdProvider").addEventListener("change", () => {
-    $("#adminAdType").value = $("#adminAdProvider").value === "Adsterra" ? "direct_link" : "rewarded";
-    $("#adminAdCooldown").value = 24; $("#adminAdDailyLimit").value = 1;
-  });
-  $("#adminAdType").addEventListener("change", () => {
-    if ($("#adminAdType").value === "in_app_interstitial") {
-      $("#adminAdCooldown").value = 1; $("#adminAdDailyLimit").value = 24; $("#adminAdReward").value = 0;
-    } else {
-      $("#adminAdCooldown").value = 24; $("#adminAdDailyLimit").value = 1;
-    }
-  });
+  // Each ad placement has a dedicated, minimal editor. Provider/type are fixed by its entry button.
+
   $("#adminSaveAd").addEventListener("click", async () => {
     const provider = $("#adminAdProvider").value;
     const type = $("#adminAdType").value;
