@@ -245,6 +245,13 @@ async function saveDevice(db, uid, token, fingerprintHash) {
   return deviceHash;
 }
 
+async function hasDeviceRegistration(db, uid) {
+  const row = await db.prepare(
+    "SELECT 1 AS found FROM user_devices WHERE firebase_uid = ? LIMIT 1"
+  ).bind(uid).first();
+  return !!row;
+}
+
 async function hasSharedDevice(db, uidA, uidB) {
   const result = await db.prepare(
     `SELECT 1 AS found
@@ -418,6 +425,20 @@ async function markReferralValid(request, env) {
       valid: false,
       message: "No pending referral found."
     });
+  }
+
+  // Do not qualify a referral until both accounts have registered a device.
+  // Otherwise a referrer who has not logged in since device tracking was added
+  // could temporarily receive credit before a shared-device match is discoverable.
+  const [referrerDeviceKnown, referredDeviceKnown] = await Promise.all([
+    hasDeviceRegistration(env.DB, referral.referrer_uid),
+    hasDeviceRegistration(env.DB, referral.referred_uid)
+  ]);
+  if (!referrerDeviceKnown || !referredDeviceKnown) {
+    return json({
+      success: false,
+      message: "Device verification is pending for one of the accounts."
+    }, 409);
   }
 
   const sameDevice = await hasSharedDevice(
