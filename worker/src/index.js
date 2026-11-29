@@ -437,25 +437,40 @@ async function monetagPostback(req,env){
       return json({success:true,verified:Number(r[1]?.meta?.changes||0)===1});
     }catch(e){console.error(e);return json({success:false,error:"Spin verification failed"},500);}
   }
-  const key="monetag_reward:"+ymid;
   try{
-    const r=await env.DB.batch([
-      env.DB.prepare("UPDATE monetag_reward_events SET status='credited',event_type=?,reward_event_type=?,estimated_price=?,credited_at=CURRENT_TIMESTAMP WHERE ymid=? AND status='pending'").bind(eventType,rewardType,price,ymid),
-      env.DB.prepare("INSERT INTO wallet_transactions(id,firebase_uid,currency,amount,transaction_type,description,reference_id,idempotency_key) SELECT ?,firebase_uid,'Coins',?,'monetag_ad_reward','Verified Monetag rewarded ad',ymid,? FROM monetag_reward_events WHERE changes()=1 AND ymid=? AND status='credited' AND NOT EXISTS(SELECT 1 FROM wallet_transactions WHERE idempotency_key=?)")
-        .bind(crypto.randomUUID(),Number(event.reward_coins),key,ymid,key),
-      env.DB.prepare("UPDATE users SET coins=coins+? WHERE changes()=1 AND firebase_uid=? AND EXISTS(SELECT 1 FROM wallet_transactions WHERE idempotency_key=? AND firebase_uid=?)")
-        .bind(Number(event.reward_coins),event.firebase_uid,key,event.firebase_uid)
-    ]);
-    return json({success:true,credited:Number(r[1]?.meta?.changes||0)===1});
-  }catch(e){console.error(e);return json({success:false,error:"Reward processing failed"},500);}
+    const r=await env.DB.prepare("UPDATE monetag_reward_events SET status='claimable',event_type=?,reward_event_type=?,estimated_price=?,credited_at=CURRENT_TIMESTAMP WHERE ymid=? AND status='pending' AND purpose='wallet'")
+      .bind(eventType,rewardType,price,ymid).run();
+    return json({success:true,claimable:Number(r.meta?.changes||0)===1});
+  }catch(e){console.error(e);return json({success:false,error:"Reward verification failed"},500);}
 }
 async function monetagRewardStatus(env,uid,ymid){
   if(!/^[0-9a-f-]{36}$/i.test(ymid))return json({success:false,error:"Invalid ad event"},400);
   const row=await env.DB.prepare("SELECT status,reward_coins,event_type,reward_event_type,estimated_price FROM monetag_reward_events WHERE ymid=? AND firebase_uid=?").bind(ymid,uid).first();
   if(!row)return json({success:false,error:"Ad event not found"},404);
-  return json({success:true,status:row.status,reward_coins:row.status==="credited"?Number(row.reward_coins):0,
+  return json({success:true,status:row.status,reward_coins:["claimable","claimed","credited"].includes(row.status)?Number(row.reward_coins):0,
     event_type:row.event_type||null,reward_event_type:row.reward_event_type||null,
     estimated_price:row.estimated_price||null});
+}
+async function listMonetagRewardClaims(env,uid){
+  const row=await env.DB.prepare("SELECT COALESCE(SUM(reward_coins),0) AS total,COUNT(*) AS count FROM monetag_reward_events WHERE firebase_uid=? AND purpose='wallet' AND status='claimable'").bind(uid).first();
+  return json({success:true,pending_coins:Number(row?.total||0),pending_count:Number(row?.count||0)});
+}
+async function claimMonetagRewards(env,uid){
+  const key="monetag_rewards_claim:"+crypto.randomUUID();
+  try{
+    const r=await env.DB.batch([
+      env.DB.prepare("UPDATE monetag_reward_events SET status='claimed' WHERE firebase_uid=? AND purpose='wallet' AND status='claimable'").bind(uid),
+      env.DB.prepare("INSERT INTO wallet_transactions(id,firebase_uid,currency,amount,transaction_type,description,reference_id,idempotency_key) SELECT ?,?,'Coins',?,'monetag_ad_reward_claim','Claimed verified Monetag rewarded ads',?,? WHERE changes()>0")
+        .bind(crypto.randomUUID(),uid,0,"batch",key),
+      env.DB.prepare("UPDATE wallet_transactions SET amount=(SELECT COALESCE(SUM(reward_coins),0) FROM monetag_reward_events WHERE firebase_uid=? AND purpose='wallet' AND status='claimed' AND credited_at>=datetime('now','-1 minute')) WHERE idempotency_key=?")
+        .bind(uid,key),
+      env.DB.prepare("UPDATE users SET coins=coins+(SELECT COALESCE(SUM(reward_coins),0) FROM monetag_reward_events WHERE firebase_uid=? AND purpose='wallet' AND status='claimed' AND credited_at>=datetime('now','-1 minute')) WHERE firebase_uid=? AND EXISTS(SELECT 1 FROM wallet_transactions WHERE idempotency_key=? AND amount>0)")
+        .bind(uid,uid,key)
+    ]);
+    const amount=Number(r[0]?.meta?.changes||0);
+    if(!amount)return json({success:false,error:"No verified Rewarded Ad Coins are waiting to be claimed"},409);
+    return json({success:true,claimed_count:amount,coins_added:Number(r[1]?.meta?.changes||0)});
+  }catch(e){console.error(e);return json({success:false,error:"Reward claim failed"},500);}
 }
 async function listAdPlacements(env,uid){
   const {results=[]}=await env.DB.prepare("SELECT id,provider,ad_type,name,placement_id,settings_json,cooldown_hours,daily_limit,reward_coins FROM ad_settings WHERE enabled=1 ORDER BY provider").all();
@@ -843,6 +858,8 @@ export default {async scheduled(controller,env,ctx){await processReferralOutbox(
     if(u.pathname==="/api/ads/monetag/start"&&req.method==="POST")return startMonetagReward(env,c.sub,await body(req));
     if(u.pathname==="/api/ads/monetag/interstitial"&&req.method==="POST")return startMonetagInterstitial(env,c.sub);
     if(u.pathname==="/api/ads/monetag/status"&&req.method==="GET")return monetagRewardStatus(env,c.sub,u.searchParams.get("ymid")||"");
+    if(u.pathname==="/api/ads/monetag/claims"&&req.method==="GET")return listMonetagRewardClaims(env,c.sub);
+    if(u.pathname==="/api/ads/monetag/claim"&&req.method==="POST")return claimMonetagRewards(env,c.sub);
     if(u.pathname==="/api/ads/placements"&&req.method==="GET")return listAdPlacements(env,c.sub);
     if(u.pathname==="/api/ads/direct-open"&&req.method==="POST")return openDirectAd(env,c.sub,await body(req));
     if(u.pathname==="/api/admin/spin"&&req.method==="GET")return adminSpin(env,c.sub);
