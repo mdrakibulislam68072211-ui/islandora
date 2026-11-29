@@ -1259,3 +1259,17 @@ button { cursor: pointer; }
 #mining > .live-mining-status,
 #mining > .mining-projection-grid,
 #mining > .mining-projection-note { margin-top: 14px; }
+
+
+/* Rewarded Ad controls: visually separate watching and claiming. */
+.rewarded-watch-area { margin-top: 16px; }
+.rewarded-claim-area {
+  margin-top: 18px;
+  padding: 16px 12px 4px;
+  border-top: 1px solid rgba(120, 220, 195, .28);
+  border-radius: 0;
+  text-align: center;
+}
+.rewarded-claim-area p { margin: 0 0 12px; font-size: 14px; }
+.rewarded-claim-area .claim-button { min-width: 190px; padding: 13px 22px; font-size: 13px; }
+.rewarded-status-message { margin-top: 12px; line-height: 1.5; letter-spacing: .2px; font-size: 11px; }
