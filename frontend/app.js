@@ -1233,6 +1233,8 @@
         message.textContent = "Verified! " + Number(status.reward_coins).toLocaleString() + " Coins added to your balance.";
       } else if (status?.status === "ignored") {
         message.textContent = "Monetag did not value this impression. No Coins were awarded.";
+      } else if (status?.reward_event_type === "non_valued") {
+        message.textContent = "Monetag marked this impression non-valued (unpaid). No Coins are awarded for it. Test rewarded ads inside the Islandora Telegram Mini App; a later valued callback is still accepted.";
       } else {
         message.textContent = "Monetag callback is pending. Use Check Verification shortly; Coins are added only after server confirmation.";
       }
@@ -1307,6 +1309,8 @@
         $("#spinRewardValue").textContent = Number(attempt.reward_coins).toLocaleString() + " Coins";
         if (attempt.status === "locked" && !attempt.ad_opened_at) {
           $("#spinMessage").textContent = "LOCKED REWARD — Watch the Monetag rewarded ad to verify your reward.";
+        } else if (attempt.status === "locked" && data.ad_event?.reward_event_type === "non_valued") {
+          $("#spinMessage").textContent = "MONETAG MARKED THIS AD NON-VALUED — No Coins can be unlocked for this view. Test the Mini App inside Telegram; the reward unlocks only after a valued server confirmation.";
         } else if (attempt.status === "locked") {
           $("#spinMessage").textContent = "LOCKED REWARD — Waiting for Monetag server verification.";
         } else if (attempt.status === "verified") {
