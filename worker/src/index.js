@@ -199,7 +199,11 @@ async function syncUser(req,env){
     await env.DB.prepare("UPDATE users SET email=?,updated_at=CURRENT_TIMESTAMP WHERE firebase_uid=?").bind(email,uid).run();
     const user=await getUser(env,uid);if(!user||user.account_status!=="active")return json({success:false,error:"Account unavailable"},403);
     const admin=await requireAdmin(env,uid);
-    return json({success:true,user,is_admin:!!admin});
+    let telegramLinked=false;
+    try {
+      telegramLinked=!!(await env.DB.prepare("SELECT 1 AS linked FROM telegram_accounts WHERE firebase_uid=? LIMIT 1").bind(uid).first());
+    } catch (_) {}
+    return json({success:true,user,is_admin:!!admin,telegram_linked:telegramLinked});
   }catch(e){console.error(e);return json({success:false,error:"Unable to synchronize account"},500);}
 }
 async function unlock(env,uid,b){
