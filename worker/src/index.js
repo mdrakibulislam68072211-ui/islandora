@@ -127,14 +127,6 @@ async function linkTelegramAccount(req,env,uid){
   const b=await body(req);
   let verified;try{verified=await verifyTelegramInitData(b?.init_data,env.TELEGRAM_BOT_TOKEN);}catch(e){return json({success:false,error:e.message},401);}
   try{
-    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS telegram_accounts (
-      telegram_user_id TEXT PRIMARY KEY,
-      firebase_uid TEXT NOT NULL UNIQUE,
-      username TEXT,
-      linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY(firebase_uid) REFERENCES users(firebase_uid)
-    )`).run();
     const existing=await env.DB.prepare("SELECT firebase_uid FROM telegram_accounts WHERE telegram_user_id=? OR firebase_uid=?").bind(verified.telegramUserId,uid).all();
     const rows=existing.results||[];
     if(rows.some(x=>x.firebase_uid!==uid))return json({success:false,error:"This Telegram account or Islandora account is already linked elsewhere"},409);
