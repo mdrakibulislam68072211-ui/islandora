@@ -1435,6 +1435,7 @@
     try {
       await apiRequest(auth.currentUser, "/api/spin/claim", "POST", { spin_id: spinAttemptId });
       await loadGameState(auth.currentUser);
+      await loadSpinState(auth.currentUser);
     } catch (error) {
       $("#spinMessage").textContent = error.message;
       button.disabled = false;
@@ -1637,6 +1638,7 @@
       });
       $("#adminIslandMessage").textContent = "Island settings saved.";
       await loadGameState(auth.currentUser);
+      await loadAdminIslandConfig(auth.currentUser);
     } catch (error) { $("#adminIslandMessage").textContent = error.message; }
   });
   $("#adminSearchButton").addEventListener("click", async () => {
