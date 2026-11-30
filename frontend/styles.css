@@ -1293,3 +1293,5 @@ button { cursor: pointer; }
   .home-activity-card { min-height:170px; padding:18px 14px; }
   .home-banner-card img { max-height:280px; }
 }
+
+.game-layout.home-view { grid-template-columns:minmax(0,1fr); }
