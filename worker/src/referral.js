@@ -1,5 +1,5 @@
 
-const ALLOWED_ORIGIN = "*";
+const ALLOWED_ORIGIN = "https://islandora.pages.dev";
 const FIREBASE_PROJECT_ID = "islandora-c1f7b";
 
 let cachedKeys = null;
