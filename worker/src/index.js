@@ -198,7 +198,8 @@ async function syncUser(req,env){
     await env.DB.prepare("INSERT INTO users(firebase_uid,email,gems,coins,signup_bonus_granted,account_status) VALUES(?,?,COALESCE((SELECT CAST(value AS INTEGER) FROM app_settings WHERE key='signup_bonus_gems'),1000),0,1,'active') ON CONFLICT(firebase_uid) DO NOTHING").bind(uid,email).run();
     await env.DB.prepare("UPDATE users SET email=?,updated_at=CURRENT_TIMESTAMP WHERE firebase_uid=?").bind(email,uid).run();
     const user=await getUser(env,uid);if(!user||user.account_status!=="active")return json({success:false,error:"Account unavailable"},403);
-    return json({success:true,user});
+    const admin=await requireAdmin(env,uid);
+    return json({success:true,user,is_admin:!!admin});
   }catch(e){console.error(e);return json({success:false,error:"Unable to synchronize account"},500);}
 }
 async function unlock(env,uid,b){
