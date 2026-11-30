@@ -1,0 +1,21 @@
+name = "islandora-api"
+main = "src/index.js"
+compatibility_date = "2026-11-22"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "islandora-production-db"
+database_id = "2bbe83f0-0860-4f51-bdb3-8cc7a40c7654"
+
+[vars]
+REFERRAL_API_URL = "https://islandora-referral-api.mdrakibulislam68072211.workers.dev"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Required secrets must be configured separately in Cloudflare:
+# INTERNAL_API_SECRET (reuse existing production secret)
+# MONETAG_POSTBACK_SECRET (set to the matching Monetag postback secret)
+# TELEGRAM_BOT_TOKEN (required for Telegram webhook /start)
+# TELEGRAM_WEBHOOK_SECRET (required for Telegram webhook authentication)
