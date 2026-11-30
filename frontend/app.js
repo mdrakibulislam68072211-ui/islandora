@@ -499,9 +499,10 @@
     // need the core game-state request above; refetching every panel after each
     // box open, claim, or exchange caused several avoidable Worker requests.
     if (loadDashboardData) {
-      if (typeof loadWithdrawalHistory === "function") await loadWithdrawalHistory();
+      // Ads placement configuration is needed for the background interstitial.
       if (typeof loadAdPlacements === "function") await loadAdPlacements(user);
-      if (typeof loadSpinState === "function") await loadSpinState(user);
+      // Withdrawal history and Spin state are loaded only when those sections
+      // are opened, rather than for every login or unrelated game action.
       if (typeof loadAdminPanel === "function") await loadAdminPanel(user);
     }
   }
@@ -1208,7 +1209,6 @@
       $("#monetagRewardCoins").textContent = Number(rewarded?.reward_coins || 0).toLocaleString() + " Coins";
       try { rewardedAdSdkUrl = JSON.parse(rewarded?.settings_json || "{}").sdk_script_url || null; } catch { rewardedAdSdkUrl = null; }
       $("#monetagCard").hidden = !(rewardedAdSettingId && rewardedAdZone && rewardedAdSdkUrl);
-      if (auth.currentUser) await loadMonetagRewardClaims(auth.currentUser);
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = !monetagSettingId;
     } catch (error) {
       monetagSettingId = null; monetagZone = null; monetagSdkUrl = null; monetagInterstitial = null;
@@ -1736,6 +1736,14 @@
       document.querySelectorAll(".nav-item").forEach(nav => nav.classList.remove("active"));
       item.classList.add("active");
       showAppSection(target);
+
+      // Fetch section-specific data only when the user actually visits it.
+      if (target === "#wallet" && auth.currentUser) {
+        loadWithdrawalHistory();
+      } else if (target === "#spin" && auth.currentUser) {
+        loadSpinState(auth.currentUser);
+        loadMonetagRewardClaims(auth.currentUser).catch(() => {});
+      }
     });
   });
 
