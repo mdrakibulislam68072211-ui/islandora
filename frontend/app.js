@@ -502,13 +502,45 @@
     const ticker = $("#homeActivityTicker");
     if (!ticker) return;
     ticker.classList.remove("is-visible");
+    ticker.replaceChildren();
     if (!homeFeedEvents.length) {
-      ticker.textContent = "No recent community activity yet.";
-      ticker.classList.add("is-visible");
+      const empty = document.createElement("div");
+      empty.className = "activity-empty";
+      empty.textContent = "No recent community activity yet.";
+      ticker.appendChild(empty);
+      requestAnimationFrame(() => ticker.classList.add("is-visible"));
       return;
     }
     const item = homeFeedEvents[homeFeedIndex % homeFeedEvents.length];
-    ticker.textContent = item.message;
+    const styles = {
+      island: { icon: "🏝️", label: "ISLAND UNLOCKED", color: "island" },
+      withdrawal_request: { icon: "💸", label: "WITHDRAWAL REQUEST", color: "request" },
+      withdrawal_approved: { icon: "✅", label: "WITHDRAWAL APPROVED", color: "approved" },
+      withdrawal_rejected: { icon: "↩️", label: "WITHDRAWAL REJECTED", color: "rejected" }
+    };
+    const style = styles[item.event_type] || { icon: "✨", label: "COMMUNITY ACTIVITY", color: "island" };
+    const card = document.createElement("article");
+    card.className = "activity-slide " + style.color;
+    const icon = document.createElement("div");
+    icon.className = "activity-icon";
+    icon.textContent = style.icon;
+    const content = document.createElement("div");
+    content.className = "activity-content";
+    const label = document.createElement("span");
+    label.className = "activity-label";
+    label.textContent = style.label;
+    const player = document.createElement("strong");
+    player.className = "activity-player";
+    player.textContent = item.player_name || "Islandora Player";
+    const action = document.createElement("p");
+    action.className = "activity-action";
+    action.textContent = item.action_text || "was active in Islandora";
+    const time = document.createElement("small");
+    time.className = "activity-time";
+    time.textContent = item.created_at ? new Date(item.created_at.replace(" ", "T") + (item.created_at.endsWith("Z") ? "" : "Z")).toLocaleString() : "Recent activity";
+    content.append(label, player, action, time);
+    card.append(icon, content);
+    ticker.appendChild(card);
     requestAnimationFrame(() => ticker.classList.add("is-visible"));
   }
 
@@ -1653,7 +1685,7 @@
     if (!file) return;
     if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 1024 * 1024) {
       $("#adminHomeBannerFile").value = "";
-      message.textContent = "Choose a PNG, JPG, WEBP or GIF image up to 1 MB.";
+      message.textContent = "Choose a JPG, PNG, WEBP or GIF image up to 1 MB. Recommended size: 1200 × 400 px (3:1).";
       return;
     }
     const reader = new FileReader();
