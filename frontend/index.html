@@ -484,7 +484,7 @@
 
     <main class="game-layout" id="home">
 
-      <aside class="island-sidebar">
+      <aside class="island-sidebar" hidden>
 
         <div class="sidebar-heading">
           <span>🌴 YOUR ISLANDS</span>
@@ -505,7 +505,19 @@
 
       <section class="main-world">
 
-        <section class="island-hero" id="islandHero">
+        <section class="home-dashboard" id="homeDashboard">
+          <div class="home-activity-card">
+            <div class="home-activity-heading"><span class="section-kicker">ISLANDORA LIVE</span><h2>🌐 Community Activity</h2></div>
+            <div class="home-activity-ticker" id="homeActivityTicker" aria-live="polite" aria-atomic="true">Loading recent activity...</div>
+            <p class="home-activity-caption">Latest island unlocks and withdrawal updates from the community</p>
+          </div>
+          <div class="home-banner-card" id="homeBannerCard" hidden>
+            <a id="homeBannerLink" class="home-banner-link" target="_blank" rel="noopener noreferrer" hidden><img id="homeBannerImage" alt="Islandora announcement banner"></a>
+            <img id="homeBannerImageStatic" alt="Islandora announcement banner" hidden>
+          </div>
+        </section>
+
+        <section class="island-hero" id="islandHero" hidden>
 
           <div class="hero-overlay"></div>
 
@@ -550,7 +562,7 @@
 
         </section>
 
-        <section class="mining-section" id="mining">
+        <section class="mining-section" id="mining" hidden>
 
           <div class="box-grid" id="boxGrid"></div>
 
@@ -717,6 +729,18 @@
             <input id="adminSignupBonus" type="number" min="0" max="1000000000" step="1">
             <button class="open-button" id="adminSaveSignupBonus" type="button">Save Signup Bonus</button>
             <small id="adminSignupBonusMessage"></small>
+          </div>
+          <div class="wallet-exchange-card">
+            <h3>🖼 Home Page Banner</h3>
+            <p>Upload an image for the Home page. Add an optional HTTPS link to make the banner clickable.</p>
+            <label for="adminHomeBannerFile">Banner image</label>
+            <input id="adminHomeBannerFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+            <label for="adminHomeBannerLink">Optional click-through link</label>
+            <input id="adminHomeBannerLink" type="url" placeholder="https://example.com">
+            <div id="adminHomeBannerPreview" class="admin-banner-preview" hidden><img id="adminHomeBannerPreviewImage" alt="Banner preview"></div>
+            <button class="open-button" id="adminSaveHomeBanner" type="button">Save Home Banner</button>
+            <button class="open-button" id="adminRemoveHomeBanner" type="button">Remove Banner</button>
+            <small id="adminHomeBannerMessage"></small>
           </div>
           <div class="wallet-exchange-card">
             <h3>Island Configuration</h3>
