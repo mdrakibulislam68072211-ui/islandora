@@ -795,7 +795,7 @@ async function homeFeed(env) {
   const sql = `
     SELECT id, event_type, message, created_at FROM (
       SELECT id, 'island' AS event_type,
-        'Player ' || substr(firebase_uid,-4) || ' unlocked ' || description AS message,
+        'Player ' || substr(firebase_uid,-4) || ' unlocked ' || substr(description,8) AS message,
         created_at
       FROM wallet_transactions
       WHERE transaction_type='island_unlock'
