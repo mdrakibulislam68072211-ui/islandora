@@ -521,7 +521,7 @@ export default {
     try {
       const origin = request.headers.get("Origin");
 
-      if (false && origin && origin !== ALLOWED_ORIGIN) {
+      if (origin && origin !== ALLOWED_ORIGIN) {
         return json({
           success: false,
           message: "Origin not allowed."
