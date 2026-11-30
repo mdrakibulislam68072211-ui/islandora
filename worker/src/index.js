@@ -1,6 +1,5 @@
-// Islandora game API — staging review build only.
-// Preserves the existing Firebase auth-sync and signup-bonus behavior.
-// Do not deploy until staging tests and explicit production approval.
+// Islandora game API — production release candidate.
+// Production endpoints are configured; deploy only after database migrations, secret setup and final approval.
 
 let jwksCache = null, jwksExpiresAt = 0;
 const PROJECT = "islandora-c1f7b";
@@ -153,7 +152,7 @@ async function linkTelegramAccount(req,env,uid){
 async function telegramSendStart(env,chatId,startPayload){
   if(!env.TELEGRAM_BOT_TOKEN)return;
   const code=String(startPayload||"").match(/^ref_([a-f0-9]{16})$/i)?.[1]?.toLowerCase()||"";
-  const appUrl="https://feature-complete-game-integr.islandora.pages.dev/"+(code?"?ref="+encodeURIComponent(code):"");
+  const appUrl="https://islandora.pages.dev/"+(code?"?ref="+encodeURIComponent(code):"");
   const text=code
     ?"Welcome to Islandora! Open the Mini App to create your account. Your referral code has been saved."
     :"Welcome to Islandora! Open the Mini App to sign in or create your account and start mining.";
@@ -182,7 +181,7 @@ async function configureTelegramWebhook(req,env){
   const secret=env.TELEGRAM_WEBHOOK_SECRET;
   if(!secret||req.headers.get("X-Webhook-Setup-Secret")!==secret)return json({success:false,error:"Unauthorized"},401);
   if(!env.TELEGRAM_BOT_TOKEN)return json({success:false,error:"Telegram bot token is missing"},503);
-  const webhookUrl="https://islandora-staging-api.mdrakibulislam68072211.workers.dev/api/telegram/webhook";
+  const webhookUrl="https://islandora-api.mdrakibulislam68072211.workers.dev/api/telegram/webhook";
   const response=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/setWebhook",{
     method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({url:webhookUrl,secret_token:secret,allowed_updates:["message"],drop_pending_updates:false})
