@@ -1105,6 +1105,46 @@
   const withdrawalMessage = $("#withdrawalMessage");
   const withdrawalHistory = $("#withdrawalHistory");
 
+  const withdrawalDetailsLabel = $("#withdrawalDetailsLabel");
+  const withdrawalDetailsHint = $("#withdrawalDetailsHint");
+  const withdrawalFormats = {
+    Payeer: {
+      label: "Payeer Account ID",
+      placeholder: "Example: P1000000",
+      hint: "Enter your Payeer ID in the format P followed by digits (example: P1000000).",
+      valid: value => /^P[0-9]{1,19}$/.test(value),
+      error: "Invalid Payeer ID. Use P followed by 1–19 digits (example: P1000000)."
+    },
+    USDT: {
+      label: "USDT BEP20 / BSC Wallet Address",
+      placeholder: "Enter your 0x... BSC address",
+      hint: "BSC network only: address must start with 0x and contain exactly 40 hexadecimal characters after it.",
+      valid: value => /^0x[a-fA-F0-9]{40}$/.test(value),
+      error: "Invalid BSC address. It must start with 0x and contain exactly 40 hexadecimal characters after it."
+    },
+    TRX: {
+      label: "TRX (TRON) Wallet Address",
+      placeholder: "Enter your T... TRON address",
+      hint: "TRON network only: address must be exactly 34 characters and start with T.",
+      valid: value => /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(value),
+      error: "Invalid TRON address. It must be exactly 34 valid Base58 characters and start with T."
+    }
+  };
+
+  function updateWithdrawalDetailsField() {
+    const format = withdrawalFormats[withdrawalMethod.value] || withdrawalFormats.Payeer;
+    withdrawalDetailsLabel.textContent = format.label;
+    withdrawalDetails.placeholder = format.placeholder;
+    withdrawalDetailsHint.textContent = format.hint;
+    withdrawalDetails.value = "";
+    withdrawalMessage.textContent = "";
+  }
+  withdrawalMethod.addEventListener("change", updateWithdrawalDetailsField);
+  withdrawalDetails.addEventListener("input", () => {
+    withdrawalDetails.setCustomValidity("");
+  });
+  updateWithdrawalDetailsField();
+
   async function loadWithdrawalHistory() {
     try {
       const data = await apiRequest(auth.currentUser, "/api/withdrawals");
