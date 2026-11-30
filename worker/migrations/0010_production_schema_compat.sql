@@ -29,6 +29,7 @@ CREATE TABLE user_ad_activity_backup AS SELECT * FROM user_ad_activity;
 DROP TABLE user_ad_activity;
 DROP TABLE ad_settings;
 ALTER TABLE ad_settings_new RENAME TO ad_settings;
+CREATE INDEX IF NOT EXISTS idx_ad_settings_enabled ON ad_settings(enabled);
 
 CREATE TABLE user_ad_activity (
   firebase_uid TEXT NOT NULL,
@@ -94,3 +95,4 @@ SELECT id,firebase_uid,amount,payment_method,payment_details,status,admin_note,p
 FROM withdrawal_requests;
 DROP TABLE withdrawal_requests;
 ALTER TABLE withdrawal_requests_new RENAME TO withdrawal_requests;
+CREATE INDEX IF NOT EXISTS idx_withdrawals_user ON withdrawal_requests(firebase_uid,status);
