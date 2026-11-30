@@ -888,6 +888,7 @@ async function exchange(env,uid,b){
 export default {async scheduled(controller,env,ctx){await processReferralOutbox(env);try{await env.DB.prepare("UPDATE monetag_reward_events SET status='ignored' WHERE status='pending' AND created_at<=datetime('now','-48 hours')").run();}catch(e){console.error("Monetag event cleanup failed",e);}},async fetch(req,env){
   const u=new URL(req.url);
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
+  if(u.pathname==="/api/telegram/configure-webhook"&&req.method==="POST")return configureTelegramWebhook(req,env);
   if(u.pathname==="/api/telegram/webhook"&&req.method==="POST")return telegramWebhook(req,env);
   if((u.pathname==="/"||u.pathname==="/health")&&req.method==="GET"){
     try{const r=await env.DB.prepare("SELECT 1 AS connected").first();return json({success:true,app:"Islandora",worker:"online",database:r?.connected===1?"connected":"error"});}
