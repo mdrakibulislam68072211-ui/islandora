@@ -1273,3 +1273,23 @@ button { cursor: pointer; }
 .rewarded-claim-area p { margin: 0 0 12px; font-size: 14px; }
 .rewarded-claim-area .claim-button { min-width: 190px; padding: 13px 22px; font-size: 13px; }
 .rewarded-status-message { margin-top: 12px; line-height: 1.5; letter-spacing: .2px; font-size: 11px; }
+
+/* Home community activity and admin-managed banner */
+.home-dashboard { display:grid; gap:18px; padding:16px 0 32px; }
+.home-activity-card { min-height:190px; display:flex; flex-direction:column; justify-content:center; gap:16px; padding:24px; border:1px solid #16d9e7aa; border-radius:22px; background:linear-gradient(145deg,#073b59,#082a48 65%,#063c50); box-shadow:0 0 24px #00dfff22; text-align:center; }
+.home-activity-heading .section-kicker { color:#72f3f2; letter-spacing:2px; font-weight:900; font-size:11px; }
+.home-activity-heading h2 { margin:7px 0 0; color:#f4ffff; font-size:clamp(19px,3vw,27px); }
+.home-activity-ticker { min-height:48px; display:grid; place-items:center; color:#e9ffff; font-size:clamp(15px,2.2vw,19px); line-height:1.5; font-weight:800; opacity:0; transform:translateY(8px); transition:opacity .28s ease,transform .28s ease; }
+.home-activity-ticker.is-visible { opacity:1; transform:translateY(0); }
+.home-activity-caption { margin:0; color:#9fc8d3; font-size:11px; }
+.home-banner-card { overflow:hidden; border:1px solid #00dfff88; border-radius:18px; background:#052b45; box-shadow:0 0 20px #00dfff20; }
+.home-banner-link { display:block; line-height:0; }
+.home-banner-card img { display:block; width:100%; max-height:420px; object-fit:cover; }
+.admin-banner-preview { margin:12px 0; overflow:hidden; border-radius:12px; border:1px solid #00dfff66; }
+.admin-banner-preview img { display:block; width:100%; max-height:220px; object-fit:contain; background:#061e32; }
+#homeDashboard[hidden], #islandHero[hidden], #mining[hidden], .island-sidebar[hidden] { display:none !important; }
+@media(max-width:700px) {
+  .home-dashboard { padding:12px 0 24px; }
+  .home-activity-card { min-height:170px; padding:18px 14px; }
+  .home-banner-card img { max-height:280px; }
+}
