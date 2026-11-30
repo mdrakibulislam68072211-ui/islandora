@@ -792,25 +792,27 @@ async function updateAdminIslandConfig(env,uid,b){
   }catch(e){console.error(e);return json({success:false,error:"Island configuration update failed"},500);}
 }
 async function homeFeed(env) {
+  const playerName = "COALESCE(NULLIF(substr(u.email,1,CASE WHEN instr(u.email,'@')>0 THEN instr(u.email,'@')-1 ELSE length(u.email) END),''),'Islandora Player')";
   const sql = `
-    SELECT id, event_type, message, created_at FROM (
-      SELECT id, 'island' AS event_type,
-        'Player ' || substr(firebase_uid,-4) || ' unlocked ' || substr(description,8) AS message,
-        created_at
-      FROM wallet_transactions
-      WHERE transaction_type='island_unlock'
+    SELECT id,event_type,player_name,action_text,created_at FROM (
+      SELECT w.id,'island' AS event_type,\${playerName} AS player_name,
+        'Unlocked ' || substr(w.description,8) AS action_text,w.created_at
+      FROM wallet_transactions w JOIN users u ON u.firebase_uid=w.firebase_uid
+      WHERE w.transaction_type='island_unlock'
       UNION ALL
-      SELECT id, 'withdrawal_request' AS event_type,
-        'Player ' || substr(firebase_uid,-4) || ' requested a withdrawal of ' || printf('%,d',amount) || ' Coins' AS message,
-        created_at
-      FROM withdrawal_requests
+      SELECT r.id,'withdrawal_request' AS event_type,\${playerName} AS player_name,
+        'Requested a withdrawal of ' || printf('%,d',r.amount) || ' Coins' AS action_text,r.created_at
+      FROM withdrawal_requests r JOIN users u ON u.firebase_uid=r.firebase_uid
       UNION ALL
-      SELECT id, 'withdrawal_approved' AS event_type,
-        'Player ' || substr(COALESCE(target_uid,''),-4) || ' had a withdrawal of ' ||
-          printf('%,d',CAST(json_extract(details,'$.amount') AS INTEGER)) || ' Coins approved' AS message,
-        created_at
-      FROM admin_activity_logs
-      WHERE action='withdrawal_approved'
+      SELECT l.id,'withdrawal_approved' AS event_type,\${playerName} AS player_name,
+        'Withdrawal of ' || printf('%,d',CAST(json_extract(l.details,'$.amount') AS INTEGER)) || ' Coins was approved' AS action_text,l.created_at
+      FROM admin_activity_logs l JOIN users u ON u.firebase_uid=l.target_uid
+      WHERE l.action='withdrawal_approved'
+      UNION ALL
+      SELECT l.id,'withdrawal_rejected' AS event_type,\${playerName} AS player_name,
+        'Withdrawal of ' || printf('%,d',CAST(json_extract(l.details,'$.amount') AS INTEGER)) || ' Coins was rejected' AS action_text,l.created_at
+      FROM admin_activity_logs l JOIN users u ON u.firebase_uid=l.target_uid
+      WHERE l.action='withdrawal_rejected'
     ) ORDER BY created_at DESC LIMIT 30
   `;
   const {results=[]}=await env.DB.prepare(sql).all();
