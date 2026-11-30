@@ -485,7 +485,7 @@
     return data;
   }
 
-  async function loadGameState(user) {
+  async function loadGameState(user, loadDashboardData = false) {
     gameStateData = await apiRequest(user, "/api/game/state");
     const wallet = gameStateData.user || {};
     $("#gemBalance").textContent = Number(wallet.gems || 0).toLocaleString();
@@ -494,10 +494,16 @@
     renderIsland();
     updateStorage(pendingCoins);
     renderLiveMining();
-    if (typeof loadWithdrawalHistory === "function") await loadWithdrawalHistory();
-    if (typeof loadAdPlacements === "function") await loadAdPlacements(user);
-    if (typeof loadSpinState === "function") await loadSpinState(user);
-    if (typeof loadAdminPanel === "function") await loadAdminPanel(user);
+
+    // Load secondary panels only once after authentication. Game actions only
+    // need the core game-state request above; refetching every panel after each
+    // box open, claim, or exchange caused several avoidable Worker requests.
+    if (loadDashboardData) {
+      if (typeof loadWithdrawalHistory === "function") await loadWithdrawalHistory();
+      if (typeof loadAdPlacements === "function") await loadAdPlacements(user);
+      if (typeof loadSpinState === "function") await loadSpinState(user);
+      if (typeof loadAdminPanel === "function") await loadAdminPanel(user);
+    }
   }
 
   function makeIdempotencyKey() { return crypto.randomUUID().replace(/-/g, ""); }
@@ -568,7 +574,7 @@
         }
 
         referralSetupReady = await waitForReferralSetup(user.uid);
-        await loadGameState(user);
+        await loadGameState(user, true);
         $("#accountLoading").hidden = true;
         gameShell.hidden = false;
         if (!referralSetupReady) {
@@ -1229,9 +1235,10 @@
     return data;
   }
   async function watchMonetagRewardStatus(user, ymid, messageEl) {
-    const startedAt = Date.now();
-    let attempt = 0;
-    while (Date.now() - startedAt < 90000) {
+    // Exponential backoff avoids dozens of Worker invocations while still
+    // checking quickly enough for the usual postback delay.
+    const delays = [1000, 1500, 2500, 4000, 6000, 9000, 12000];
+    for (let attempt = 0; attempt < delays.length; attempt++) {
       try {
         const status = await apiRequest(user, "/api/ads/monetag/status?ymid=" + encodeURIComponent(ymid));
         if (status.status === "claimable") {
@@ -1248,8 +1255,9 @@
           return;
         }
       } catch (_) {}
-      attempt++;
-      await new Promise(resolve => setTimeout(resolve, attempt <= 10 ? 600 : 1800));
+      if (attempt < delays.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+      }
     }
     if (messageEl) messageEl.textContent = "Your reward is still processing. It will appear here automatically when ready.";
   }
