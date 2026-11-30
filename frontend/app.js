@@ -472,6 +472,7 @@
     }
 
     data.user.is_admin = data.is_admin === true;
+    data.user.telegram_linked = data.telegram_linked === true;
     return data.user;
   }
 
@@ -563,7 +564,7 @@
           if (adminNavItem) adminNavItem.hidden = !isAdminUser;
         }
 
-        if (telegram?.initData) {
+        if (telegram?.initData && !backendUser?.telegram_linked) {
           try {
             const linked = await linkTelegramWithBackend(user);
             if (linked?.linked) console.info("Islandora Telegram account linked.");
