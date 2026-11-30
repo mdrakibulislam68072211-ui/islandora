@@ -1,0 +1,11 @@
+name = "islandora-referral-api"
+main = "src/referral.js"
+compatibility_date = "2026-11-22"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "islandora-production-db"
+database_id = "2bbe83f0-0860-4f51-bdb3-8cc7a40c7654"
+
+# Required secret: INTERNAL_API_SECRET (reuse existing production secret)
