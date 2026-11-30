@@ -58,6 +58,11 @@
   let backendSyncedUser = null;
   let referralSetupReady = false;
   let isAdminUser = false;
+  let homeFeedEvents = [];
+  let homeFeedIndex = 0;
+  let homeFeedRotateTimer = null;
+  let homeFeedRefreshTimer = null;
+  let adminHomeBannerData = "";
 
   // ==========================================
   // REQUIRED DOM CHECK
@@ -83,6 +88,10 @@
     "#closeProfileButton",
     "#logoutButton",
     "#islandList",
+    "#homeDashboard",
+    "#homeActivityTicker",
+    "#homeBannerCard",
+    "#homeBannerImage",
     "#islandHero",
     "#islandTitle",
     "#islandSubtitle",
@@ -489,6 +498,89 @@
     return data;
   }
 
+  function renderHomeActivity() {
+    const ticker = $("#homeActivityTicker");
+    if (!ticker) return;
+    ticker.classList.remove("is-visible");
+    if (!homeFeedEvents.length) {
+      ticker.textContent = "No recent community activity yet.";
+      ticker.classList.add("is-visible");
+      return;
+    }
+    const item = homeFeedEvents[homeFeedIndex % homeFeedEvents.length];
+    ticker.textContent = item.message;
+    requestAnimationFrame(() => ticker.classList.add("is-visible"));
+  }
+
+  function renderHomeBanner(banner) {
+    const card = $("#homeBannerCard");
+    const link = $("#homeBannerLink");
+    const linkedImage = $("#homeBannerImage");
+    const staticImage = $("#homeBannerImageStatic");
+    const src = typeof banner?.image_data_url === "string" ? banner.image_data_url : "";
+    if (!src) {
+      card.hidden = true;
+      link.hidden = true;
+      staticImage.hidden = true;
+      linkedImage.removeAttribute("src");
+      staticImage.removeAttribute("src");
+      return;
+    }
+    card.hidden = false;
+    if (banner.click_url) {
+      link.href = banner.click_url;
+      linkedImage.src = src;
+      link.hidden = false;
+      staticImage.hidden = true;
+    } else {
+      staticImage.src = src;
+      staticImage.hidden = false;
+      link.hidden = true;
+    }
+  }
+
+  async function refreshHomeFeed() {
+    if (!auth.currentUser || $("#homeDashboard")?.hidden) return;
+    try {
+      const data = await apiRequest(auth.currentUser, "/api/home/feed");
+      const currentId = homeFeedEvents[homeFeedIndex]?.id;
+      homeFeedEvents = Array.isArray(data.events) ? data.events : [];
+      const currentIndex = homeFeedEvents.findIndex(item => item.id === currentId);
+      homeFeedIndex = currentIndex >= 0 ? currentIndex : 0;
+      renderHomeActivity();
+      renderHomeBanner(data.banner || {});
+    } catch (error) {
+      console.warn("Home activity feed could not be refreshed:", error.message);
+      if (!homeFeedEvents.length) {
+        $("#homeActivityTicker").textContent = "Community activity is temporarily unavailable.";
+      }
+    }
+  }
+
+  function startHomeFeed() {
+    if (homeFeedRotateTimer) clearInterval(homeFeedRotateTimer);
+    if (homeFeedRefreshTimer) clearInterval(homeFeedRefreshTimer);
+    homeFeedIndex = 0;
+    refreshHomeFeed();
+    homeFeedRotateTimer = setInterval(() => {
+      if ($("#homeDashboard")?.hidden || !homeFeedEvents.length) return;
+      homeFeedIndex = (homeFeedIndex + 1) % homeFeedEvents.length;
+      renderHomeActivity();
+    }, 2000);
+    // Refresh only while Home is visible; one lightweight request per minute.
+    homeFeedRefreshTimer = setInterval(refreshHomeFeed, 60000);
+  }
+
+  async function loadAdminHomeBanner(user) {
+    const data = await apiRequest(user, "/api/admin/home-banner");
+    adminHomeBannerData = data.banner?.image_data_url || "";
+    $("#adminHomeBannerLink").value = data.banner?.click_url || "";
+    const preview = $("#adminHomeBannerPreview");
+    preview.hidden = !adminHomeBannerData;
+    if (adminHomeBannerData) $("#adminHomeBannerPreviewImage").src = adminHomeBannerData;
+  }
+
+
   async function loadGameState(user, loadDashboardData = false) {
     gameStateData = await apiRequest(user, "/api/game/state");
     const wallet = gameStateData.user || {};
@@ -580,6 +672,7 @@
         await loadGameState(user, true);
         $("#accountLoading").hidden = true;
         gameShell.hidden = false;
+        startHomeFeed();
         if (!referralSetupReady) {
           showToast("Referral setup could not be confirmed. Refresh before opening a mining box.");
         }
@@ -607,6 +700,9 @@
     } else {
       backendSyncedUid = null;
       referralSetupReady = false;
+      if (homeFeedRotateTimer) clearInterval(homeFeedRotateTimer);
+      if (homeFeedRefreshTimer) clearInterval(homeFeedRefreshTimer);
+      homeFeedEvents = [];
       $("#accountLoading").hidden = true;
 
       closeProfilePanel();
@@ -1534,6 +1630,7 @@
       $("#adminOverview").textContent =
         `Users: ${data.users} · Gems: ${data.total_gems.toLocaleString()} · Coins: ${data.total_coins.toLocaleString()} · Pending withdrawals: ${data.pending_withdrawals} · Valid referrals: ${data.valid_referrals}`;
       await loadAdminSignupBonus(user);
+      await loadAdminHomeBanner(user);
       await loadAdminIslandConfig(user);
       await loadAdminWithdrawals(user);
       await loadAdminAds(user);
@@ -1548,6 +1645,76 @@
     const data = await apiRequest(user, "/api/admin/signup-bonus");
     $("#adminSignupBonus").value = Number(data.signup_bonus_gems || 0);
   }
+
+
+  $("#adminHomeBannerFile").addEventListener("change", () => {
+    const file = $("#adminHomeBannerFile").files?.[0];
+    const message = $("#adminHomeBannerMessage");
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 1024 * 1024) {
+      $("#adminHomeBannerFile").value = "";
+      message.textContent = "Choose a PNG, JPG, WEBP or GIF image up to 1 MB.";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      adminHomeBannerData = String(reader.result || "");
+      $("#adminHomeBannerPreviewImage").src = adminHomeBannerData;
+      $("#adminHomeBannerPreview").hidden = false;
+      message.textContent = "Image ready. Save to publish it on Home.";
+    };
+    reader.onerror = () => { message.textContent = "Could not read this image."; };
+    reader.readAsDataURL(file);
+  });
+
+  $("#adminSaveHomeBanner").addEventListener("click", async () => {
+    const message = $("#adminHomeBannerMessage");
+    const link = $("#adminHomeBannerLink").value.trim();
+    if (!adminHomeBannerData) {
+      message.textContent = "Choose a banner image first, or use Remove Banner.";
+      return;
+    }
+    if (link) {
+      try {
+        const parsed = new URL(link);
+        if (parsed.protocol !== "https:") throw new Error("https");
+      } catch (_) {
+        message.textContent = "Enter a valid HTTPS link, or leave it empty.";
+        return;
+      }
+    }
+    const button = $("#adminSaveHomeBanner");
+    button.disabled = true;
+    try {
+      await apiRequest(auth.currentUser, "/api/admin/home-banner", "POST", {
+        image_data_url: adminHomeBannerData,
+        click_url: link
+      });
+      message.textContent = "Home banner saved.";
+      await refreshHomeFeed();
+    } catch (error) {
+      message.textContent = error.message || "Could not save the banner.";
+    } finally { button.disabled = false; }
+  });
+
+  $("#adminRemoveHomeBanner").addEventListener("click", async () => {
+    const message = $("#adminHomeBannerMessage");
+    const button = $("#adminRemoveHomeBanner");
+    button.disabled = true;
+    try {
+      await apiRequest(auth.currentUser, "/api/admin/home-banner", "POST", {
+        image_data_url: "",
+        click_url: ""
+      });
+      adminHomeBannerData = "";
+      $("#adminHomeBannerFile").value = "";
+      $("#adminHomeBannerPreview").hidden = true;
+      message.textContent = "Home banner removed.";
+      await refreshHomeFeed();
+    } catch (error) {
+      message.textContent = error.message || "Could not remove the banner.";
+    } finally { button.disabled = false; }
+  });
 
   $("#adminSaveSignupBonus").addEventListener("click", async () => {
     const message = $("#adminSignupBonusMessage");
@@ -1736,25 +1903,27 @@
   // ==========================================
 
   function showAppSection(target) {
+    const homeDashboard = $("#homeDashboard");
     const homeHero = $("#islandHero");
     const miningSection = $("#mining");
     const walletSection = $("#wallet");
     const spinSection = $("#spin");
     const adminSection = $("#adminPanel");
 
-    if (homeHero) homeHero.hidden = target !== "#home";
-    if (miningSection) miningSection.hidden = !["#home", "#mining"].includes(target);
+    if (homeDashboard) homeDashboard.hidden = target !== "#home";
+    if (homeHero) homeHero.hidden = target !== "#mining";
+    if (miningSection) miningSection.hidden = target !== "#mining";
     if (walletSection) walletSection.hidden = target !== "#wallet";
     if (spinSection) spinSection.hidden = target !== "#spin";
     if (adminSection) adminSection.hidden = target !== "#adminPanel";
 
     const mainWorld = document.querySelector(".main-world");
     const gameLayout = $("#home");
-    const dedicatedView = !["#home", "#mining"].includes(target);
+    const dedicatedView = target !== "#home";
     if (mainWorld) mainWorld.classList.toggle("single-section-view", dedicatedView);
     if (gameLayout) gameLayout.classList.toggle("dedicated-view", dedicatedView);
     const islandSidebar = document.querySelector(".island-sidebar");
-    if (islandSidebar) islandSidebar.hidden = dedicatedView;
+    if (islandSidebar) islandSidebar.hidden = target !== "#mining";
 
     if (target === "#home") {
       $("#home")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1785,7 +1954,9 @@
       showAppSection(target);
 
       // Fetch section-specific data only when the user actually visits it.
-      if (target === "#wallet" && auth.currentUser) {
+      if (target === "#home" && auth.currentUser) {
+        refreshHomeFeed();
+      } else if (target === "#wallet" && auth.currentUser) {
         loadWithdrawalHistory();
       } else if (target === "#spin" && auth.currentUser) {
         loadSpinState(auth.currentUser);
