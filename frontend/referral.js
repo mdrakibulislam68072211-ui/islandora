@@ -626,7 +626,7 @@
       window.dispatchEvent(new CustomEvent("islandora-referral-ready", {
         detail: { uid: user.uid, success: referralReady !== false }
       }));
-      await loadReferralData();
+      // Referral information is fetched only when the user opens the Referral view.
     });
   }
 
