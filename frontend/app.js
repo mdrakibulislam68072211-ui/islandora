@@ -1167,8 +1167,14 @@
   withdrawalButton.addEventListener("click", async () => {
     const amount = Math.floor(Number(withdrawalAmount.value) || 0);
     const details = withdrawalDetails.value.trim();
-    if (amount < 10000 || !details) {
-      withdrawalMessage.textContent = "Enter at least 10,000 Coins and your payment details.";
+    const format = withdrawalFormats[withdrawalMethod.value];
+    if (amount < 10000) {
+      withdrawalMessage.textContent = "Enter at least 10,000 Coins.";
+      return;
+    }
+    if (!format || !format.valid(details)) {
+      withdrawalMessage.textContent = format?.error || "Choose a valid withdrawal method and account address.";
+      withdrawalDetails.focus();
       return;
     }
     withdrawalButton.disabled = true;
