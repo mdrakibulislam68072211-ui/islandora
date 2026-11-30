@@ -689,16 +689,15 @@
             <p>Minimum 10,000 Coins and at least 5 valid referrals. Requests are reviewed manually.</p>
             <label for="withdrawalAmount">Amount (Coins)</label>
             <input id="withdrawalAmount" type="number" min="10000" step="1" inputmode="numeric" placeholder="Minimum 10,000">
-            <label for="withdrawalMethod">Payment method</label>
+            <label for="withdrawalMethod">Withdrawal method</label>
             <select id="withdrawalMethod">
-              <option value="USDT">USDT</option>
-              <option value="bKash">bKash</option>
-              <option value="Nagad">Nagad</option>
-              <option value="Rocket">Rocket</option>
               <option value="Payeer">Payeer</option>
+              <option value="USDT">USDT (BEP20 / BSC)</option>
+              <option value="TRX">TRX (TRON Network)</option>
             </select>
-            <label for="withdrawalDetails">Wallet / account details</label>
-            <input id="withdrawalDetails" type="text" maxlength="500" placeholder="Enter your payment account details">
+            <label for="withdrawalDetails" id="withdrawalDetailsLabel">Payeer Account ID</label>
+            <input id="withdrawalDetails" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Example: P1000000" aria-describedby="withdrawalDetailsHint">
+            <small id="withdrawalDetailsHint">Enter your Payeer ID in the format P followed by digits (example: P1000000).</small>
             <button class="open-button" id="withdrawalButton" type="button">Submit Withdrawal Request</button>
             <div id="withdrawalMessage" class="exchange-preview" aria-live="polite"></div>
             <div id="withdrawalHistory" class="withdrawal-history"></div>
