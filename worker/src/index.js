@@ -362,9 +362,12 @@ async function claim(env,uid,b){
 async function createWithdrawal(env,uid,b){
   const amount=Number(b?.amount),method=String(b?.payment_method||"");
   const details=String(b?.payment_details||"").trim(),key=b?.idempotency_key;
-  const methods=["USDT","bKash","Nagad","Rocket","Payeer"];
-  if(!Number.isSafeInteger(amount)||amount<10000||amount>1000000000||!methods.includes(method)||details.length<4||details.length>500||!idem(key))
-    return json({success:false,error:"Enter a valid amount, payment method and payment details"},400);
+  const validDetails = method==="Payeer" ? /^P[0-9]{1,19}$/.test(details)
+    : method==="USDT" ? /^0x[a-fA-F0-9]{40}$/.test(details)
+    : method==="TRX" ? /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(details)
+    : false;
+  if(!Number.isSafeInteger(amount)||amount<10000||amount>1000000000||!["Payeer","USDT","TRX"].includes(method)||!validDetails||!idem(key))
+    return json({success:false,error:"Invalid withdrawal amount or payment account format"},400);
   const valid=await env.DB.prepare("SELECT COUNT(*) AS total FROM referrals WHERE referrer_uid=? AND is_valid=1").bind(uid).first();
   if(Number(valid?.total||0)<5)return json({success:false,error:"At least 5 valid referrals are required"},403);
   const id=crypto.randomUUID();
