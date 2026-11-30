@@ -55,6 +55,7 @@
 
   let toastTimer = null;
   let backendSyncedUid = null;
+  let backendSyncedUser = null;
   let referralSetupReady = false;
   let isAdminUser = false;
 
@@ -551,9 +552,9 @@
 
       // Backend synchronization must not block login.
       try {
-        if (backendSyncedUid !== user.uid) {
-          const backendUser =
-            await syncUserWithBackend(user);
+        if (backendSyncedUid !== user.uid || !backendSyncedUser) {
+          backendSyncedUser = await syncUserWithBackend(user);
+          const backendUser = backendSyncedUser;
 
           // Display the server-authoritative Gems balance.
           $("#gemBalance").textContent =
@@ -564,6 +565,7 @@
           if (adminNavItem) adminNavItem.hidden = !isAdminUser;
         }
 
+        const backendUser = backendSyncedUser;
         if (telegram?.initData && !backendUser?.telegram_linked) {
           try {
             const linked = await linkTelegramWithBackend(user);
