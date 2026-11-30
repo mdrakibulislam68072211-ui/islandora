@@ -791,6 +791,61 @@ async function updateAdminIslandConfig(env,uid,b){
     return json({success:true,island:(await loadGameConfig(env))[n-1]});
   }catch(e){console.error(e);return json({success:false,error:"Island configuration update failed"},500);}
 }
+async function homeFeed(env) {
+  const sql = `
+    SELECT id, event_type, message, created_at FROM (
+      SELECT id, 'island' AS event_type,
+        'Player ' || substr(firebase_uid,-4) || ' unlocked ' || description AS message,
+        created_at
+      FROM wallet_transactions
+      WHERE transaction_type='island_unlock'
+      UNION ALL
+      SELECT id, 'withdrawal_request' AS event_type,
+        'Player ' || substr(firebase_uid,-4) || ' requested a withdrawal of ' || printf('%,d',amount) || ' Coins' AS message,
+        created_at
+      FROM withdrawal_requests
+      UNION ALL
+      SELECT id, 'withdrawal_approved' AS event_type,
+        'Player ' || substr(COALESCE(target_uid,''),-4) || ' had a withdrawal of ' ||
+          printf('%,d',CAST(json_extract(details,'$.amount') AS INTEGER)) || ' Coins approved' AS message,
+        created_at
+      FROM admin_activity_logs
+      WHERE action='withdrawal_approved'
+    ) ORDER BY created_at DESC LIMIT 30
+  `;
+  const {results=[]}=await env.DB.prepare(sql).all();
+  const settings=await env.DB.prepare("SELECT key,value FROM app_settings WHERE key IN ('home_banner_image','home_banner_link')").all();
+  const values=Object.fromEntries((settings.results||[]).map(row=>[row.key,row.value]));
+  return json({
+    success:true,
+    events:results,
+    banner:{image_data_url:values.home_banner_image||"",click_url:values.home_banner_link||""}
+  });
+}
+async function adminHomeBanner(env,uid,method,b) {
+  const admin=await requireAdmin(env,uid);
+  if(!admin)return json({success:false,error:"Admin access required"},403);
+  if(method==="GET") {
+    const {results=[]}=await env.DB.prepare("SELECT key,value FROM app_settings WHERE key IN ('home_banner_image','home_banner_link')").all();
+    const values=Object.fromEntries(results.map(row=>[row.key,row.value]));
+    return json({success:true,banner:{image_data_url:values.home_banner_image||"",click_url:values.home_banner_link||""}});
+  }
+  const image=String(b?.image_data_url||"");
+  const link=String(b?.click_url||"").trim();
+  if(image && (image.length>1500000 || !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)))
+    return json({success:false,error:"Invalid banner image. Use PNG, JPG, WEBP or GIF up to 1 MB."},400);
+  if(link) {
+    try { const parsed=new URL(link); if(parsed.protocol!=="https:")throw new Error("invalid"); }
+    catch { return json({success:false,error:"Banner link must be a valid HTTPS URL"},400); }
+  }
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO app_settings(key,value,updated_by,updated_at) VALUES('home_banner_image',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(image,uid),
+      env.DB.prepare("INSERT INTO app_settings(key,value,updated_by,updated_at) VALUES('home_banner_link',?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(link,uid)
+    ]);
+    return json({success:true});
+  } catch(e) { console.error("Home banner save failed",e); return json({success:false,error:"Could not save home banner"},500); }
+}
 async function adminWithdrawals(env,uid){
   const admin=await requireAdmin(env,uid);
   if(!admin)return json({success:false,error:"Admin access required"},403);
@@ -850,6 +905,8 @@ export default {async scheduled(controller,env,ctx){await processReferralOutbox(
   if(u.pathname==="/api/auth/sync"&&req.method==="POST")return syncUser(req,env);
   let c;try{c=await auth(req);await ensureActive(env,c.sub);}catch(e){return json({success:false,error:"Unauthorized",message:e.message},401);}
   try{
+    if(u.pathname==="/api/home/feed"&&req.method==="GET")return homeFeed(env);
+    if(u.pathname==="/api/admin/home-banner"&&(req.method==="GET"||req.method==="POST"))return adminHomeBanner(env,c.sub,req.method,req.method==="POST"?await body(req):null);
     if(u.pathname==="/api/telegram/link"&&req.method==="POST")return linkTelegramAccount(req,env,c.sub);
     if(u.pathname==="/api/spin/state"&&req.method==="GET")return spinState(env,c.sub);
     if(u.pathname==="/api/spin"&&req.method==="POST")return spinNow(env,c.sub,await body(req));
