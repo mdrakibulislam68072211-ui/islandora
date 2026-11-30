@@ -1,11 +1,15 @@
+const ISLANDORA_PRODUCTION_HOST = window.location.hostname === "islandora.pages.dev";
+
 window.APP_CONFIG = {
   APP_NAME: "Islandora",
 
-  API_BASE_URL:
-    "https://islandora-api.mdrakibulislam68072211.workers.dev",
+  API_BASE_URL: ISLANDORA_PRODUCTION_HOST
+    ? "https://islandora-api.mdrakibulislam68072211.workers.dev"
+    : "https://islandora-staging-api.mdrakibulislam68072211.workers.dev",
 
-  REFERRAL_API_URL:
-    "https://islandora-referral-api.mdrakibulislam68072211.workers.dev",
+  REFERRAL_API_URL: ISLANDORA_PRODUCTION_HOST
+    ? "https://islandora-referral-api.mdrakibulislam68072211.workers.dev"
+    : "https://islandora-staging-referral-api.mdrakibulislam68072211.workers.dev",
 
   FIREBASE: {
     apiKey: "AIzaSyByOdbroiBMxmYcKwEQohbdoM2jhTNyRLE",
