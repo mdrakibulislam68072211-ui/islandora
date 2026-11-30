@@ -1919,9 +1919,12 @@
 
     const mainWorld = document.querySelector(".main-world");
     const gameLayout = $("#home");
-    const dedicatedView = target !== "#home";
+    const dedicatedView = !["#home", "#mining"].includes(target);
     if (mainWorld) mainWorld.classList.toggle("single-section-view", dedicatedView);
-    if (gameLayout) gameLayout.classList.toggle("dedicated-view", dedicatedView);
+    if (gameLayout) {
+      gameLayout.classList.toggle("dedicated-view", dedicatedView);
+      gameLayout.classList.toggle("home-view", target === "#home");
+    }
     const islandSidebar = document.querySelector(".island-sidebar");
     if (islandSidebar) islandSidebar.hidden = target !== "#mining";
 
