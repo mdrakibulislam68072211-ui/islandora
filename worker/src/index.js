@@ -5,8 +5,8 @@ let jwksCache = null, jwksExpiresAt = 0;
 const PROJECT = "islandora-c1f7b";
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const CORS = {
-  // Only the dedicated integration preview may call this staging API.
-  "Access-Control-Allow-Origin": "*",
+  // Production browser requests are accepted only from the live Pages origin.
+  "Access-Control-Allow-Origin": "https://islandora.pages.dev",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Vary": "Origin",
