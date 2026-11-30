@@ -56,6 +56,7 @@
   let toastTimer = null;
   let backendSyncedUid = null;
   let referralSetupReady = false;
+  let isAdminUser = false;
 
   // ==========================================
   // REQUIRED DOM CHECK
@@ -470,6 +471,7 @@
       );
     }
 
+    data.user.is_admin = data.is_admin === true;
     return data.user;
   }
 
@@ -495,15 +497,10 @@
     updateStorage(pendingCoins);
     renderLiveMining();
 
-    // Load secondary panels only once after authentication. Game actions only
-    // need the core game-state request above; refetching every panel after each
-    // box open, claim, or exchange caused several avoidable Worker requests.
-    if (loadDashboardData) {
-      // Ads placement configuration is needed for the background interstitial.
-      if (typeof loadAdPlacements === "function") await loadAdPlacements(user);
-      // Withdrawal history and Spin state are loaded only when those sections
-      // are opened, rather than for every login or unrelated game action.
-      if (typeof loadAdminPanel === "function") await loadAdminPanel(user);
+    // Only shared ad-placement configuration is needed at login.
+    // Admin data is fetched only when an authenticated admin opens Admin.
+    if (loadDashboardData && typeof loadAdPlacements === "function") {
+      await loadAdPlacements(user);
     }
   }
 
@@ -562,6 +559,8 @@
             Number(backendUser.gems || 0).toLocaleString();
 
           backendSyncedUid = user.uid;
+          isAdminUser = backendUser.is_admin === true;
+          if (adminNavItem) adminNavItem.hidden = !isAdminUser;
         }
 
         if (telegram?.initData) {
@@ -1219,7 +1218,6 @@
       $("#monetagCard").hidden = true;
       $("#monetagClaimButton").hidden = true;
       $("#monetagPendingInfo").hidden = true;
-      if (auth.currentUser) loadMonetagRewardClaims(auth.currentUser).catch(() => {});
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = true;
     }
   }
@@ -1743,6 +1741,13 @@
       } else if (target === "#spin" && auth.currentUser) {
         loadSpinState(auth.currentUser);
         loadMonetagRewardClaims(auth.currentUser).catch(() => {});
+      } else if (target === "#adminPanel" && auth.currentUser) {
+        if (isAdminUser) {
+          loadAdminPanel(auth.currentUser);
+        } else {
+          adminPanel.hidden = true;
+          adminNavItem.hidden = true;
+        }
       }
     });
   });
