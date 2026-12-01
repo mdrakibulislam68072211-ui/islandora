@@ -494,7 +494,12 @@
       body: payload ? JSON.stringify(payload) : undefined
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.success) throw new Error(data.message || data.error || "Game request failed.");
+    if (!response.ok || !data.success) {
+      const error = new Error(data.message || data.error || "Game request failed.");
+      error.status = response.status;
+      error.retryAfterSeconds = Number(data.retry_after_seconds) || 0;
+      throw error;
+    }
     return data;
   }
 
@@ -1356,18 +1361,27 @@
   }
   async function runHourlyMonetagInterstitial() {
     if (!monetagInterstitial || !auth.currentUser) return;
+    let nextDelay = 60 * 60 * 1000;
     try {
       const result = await apiRequest(auth.currentUser, "/api/ads/monetag/interstitial", "POST", {});
       const interstitialZone = result.placement_id;
       await loadMonetagSdk(interstitialZone, result.sdk_script_url);
       const show = window["show_" + interstitialZone];
-      if (typeof show === "function") await show({
+      if (typeof show !== "function") throw new Error("Monetag in-app ad function is unavailable.");
+      await show({
         type: "inApp",
         requestVar: "islandora_hourly_interstitial",
         inAppSettings: { frequency: 1, capping: 1, interval: 60, timeout: 5, everyPage: false }
       });
-    } catch (error) { console.warn("Monetag hourly interstitial:", error.message); }
-    if (monetagInterstitial) interstitialTimer = setTimeout(runHourlyMonetagInterstitial, 60 * 60 * 1000);
+    } catch (error) {
+      console.warn("Monetag hourly interstitial:", error.message);
+      if (Number.isFinite(error.retryAfterSeconds) && error.retryAfterSeconds > 0) {
+        nextDelay = (error.retryAfterSeconds + 2) * 1000;
+      }
+    }
+    if (monetagInterstitial && auth.currentUser) {
+      interstitialTimer = setTimeout(runHourlyMonetagInterstitial, nextDelay);
+    }
   }
   async function loadAdPlacements(user) {
     try {
@@ -1376,7 +1390,9 @@
       const rewarded = data.ads?.find(item => item.provider === "Monetag" && item.ad_type === "rewarded");
       monetagInterstitial = data.ads?.find(item => item.provider === "Monetag" && item.ad_type === "in_app_interstitial") || null;
       if (interstitialTimer) clearTimeout(interstitialTimer);
-      if (monetagInterstitial) interstitialTimer = setTimeout(runHourlyMonetagInterstitial, 60 * 60 * 1000);
+      // On each app session, wait 2 minutes before attempting an in-app ad.
+      // The server enforces the real one-hour cooldown across sessions/devices.
+      if (monetagInterstitial) interstitialTimer = setTimeout(runHourlyMonetagInterstitial, 2 * 60 * 1000);
       monetagSettingId = spinRewarded?.id || null;
       monetagZone = spinRewarded?.placement_id || null;
       try { monetagSdkUrl = JSON.parse(spinRewarded?.settings_json || "{}").sdk_script_url || null; } catch { monetagSdkUrl = null; }
