@@ -489,7 +489,24 @@ async function startMonetagInterstitial(env,uid){
       WHERE user_ad_activity.last_opened_at<=datetime('now','-'||?||' hours')
         AND (user_ad_activity.day_key<>date('now') OR user_ad_activity.opens_today<?)`)
       .bind(uid,ad.id,Number(ad.cooldown_hours),Number(ad.daily_limit)).run();
-    if(!activity.meta?.changes)return json({success:false,error:"Hourly ad interval has not elapsed"},429);
+    if(!activity.meta?.changes){
+      const previous=await env.DB.prepare("SELECT day_key,opens_today,last_opened_at FROM user_ad_activity WHERE firebase_uid=? AND ad_setting_id=?")
+        .bind(uid,ad.id).first();
+      let retryAfter=60;
+      if(previous){
+        if(previous.day_key===new Date().toISOString().slice(0,10)&&Number(previous.opens_today)>=Number(ad.daily_limit)){
+          const now=Date.now();
+          const nextUtcDay=Date.parse(new Date(now).toISOString().slice(0,10)+"T00:00:00Z")+86400000;
+          retryAfter=Math.max(1,Math.ceil((nextUtcDay-now)/1000));
+        }else{
+          const last=Date.parse(String(previous.last_opened_at||"").replace(" ","T")+"Z");
+          if(Number.isFinite(last)){
+            retryAfter=Math.max(1,Math.ceil(Number(ad.cooldown_hours)*3600-(Date.now()-last)/1000));
+          }
+        }
+      }
+      return json({success:false,error:"Hourly ad interval has not elapsed",retry_after_seconds:retryAfter},429);
+    }
     return json({success:true,placement_id:ad.placement_id,sdk_script_url:sdkUrl});
   }catch(e){console.error(e);return json({success:false,error:"Could not prepare hourly ad"},500);}
 }
