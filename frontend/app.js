@@ -140,19 +140,18 @@
   // TOAST
   // ==========================================
 
-  function showToast(message) {
+  function showToast(message, prominent = false, isError = false) {
     const element = $("#toast");
-
     if (!element) return;
-
     element.textContent = message;
+    element.classList.toggle("prominent", prominent);
+    element.classList.toggle("error", isError);
     element.classList.add("show");
-
+    element.setAttribute("role", "status");
     clearTimeout(toastTimer);
-
     toastTimer = setTimeout(() => {
-      element.classList.remove("show");
-    }, 2600);
+      element.classList.remove("show", "prominent", "error");
+    }, prominent ? 5200 : 2600);
   }
 
   // ==========================================
@@ -1303,15 +1302,18 @@
     const format = withdrawalFormats[withdrawalMethod.value];
     if (amount < 10000) {
       withdrawalMessage.textContent = "Enter at least 10,000 Coins.";
+      showToast("Withdrawal not submitted: minimum amount is 10,000 Coins.", true, true);
       return;
     }
     if (!format || !format.valid(details)) {
       withdrawalMessage.textContent = format?.error || "Choose a valid withdrawal method and account address.";
+      showToast(withdrawalMessage.textContent, true, true);
       withdrawalDetails.focus();
       return;
     }
     withdrawalButton.disabled = true;
     withdrawalMessage.textContent = "Submitting request...";
+    showToast("Submitting your withdrawal request…", true);
     try {
       const result = await apiRequest(auth.currentUser, "/api/withdrawals", "POST", {
         amount,
@@ -1320,12 +1322,14 @@
         idempotency_key: makeIdempotencyKey()
       });
       withdrawalMessage.textContent = `Request submitted. Reference: ${result.withdrawal_id}`;
+      showToast(`Withdrawal request submitted successfully. Reference: ${result.withdrawal_id}`, true);
       withdrawalAmount.value = "";
       withdrawalDetails.value = "";
       await loadGameState(auth.currentUser);
       await loadWithdrawalHistory();
     } catch (error) {
       withdrawalMessage.textContent = error.message;
+      showToast("Withdrawal request failed: " + error.message, true, true);
     } finally {
       withdrawalButton.disabled = false;
     }
@@ -1927,8 +1931,12 @@
         idempotency_key: makeIdempotencyKey()
       });
       $("#adminAdjustMessage").textContent = "Balance adjustment applied.";
+      showToast("User balance updated successfully.", true);
       await loadAdminPanel(auth.currentUser);
-    } catch (error) { $("#adminAdjustMessage").textContent = error.message; }
+    } catch (error) {
+      $("#adminAdjustMessage").textContent = error.message;
+      showToast("Balance adjustment failed: " + error.message, true, true);
+    }
   });
   $("#adminRefreshWithdrawals").addEventListener("click", () => loadAdminWithdrawals(auth.currentUser));
   $("#adminWithdrawalList").addEventListener("click", async event => {
