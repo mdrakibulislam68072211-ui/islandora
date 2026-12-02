@@ -603,8 +603,11 @@
       homeFeedIndex = (homeFeedIndex + 1) % homeFeedEvents.length;
       renderHomeActivity();
     }, 2000);
-    // Refresh only while Home is visible; one lightweight request per minute.
-    homeFeedRefreshTimer = setInterval(refreshHomeFeed, 60000);
+    // Refresh the community feed less often, and never poll while the tab is hidden.
+    // The first load above remains immediate; returning to the visible tab refreshes once.
+    homeFeedRefreshTimer = setInterval(() => {
+      if (document.visibilityState === "visible") refreshHomeFeed();
+    }, 5 * 60 * 1000);
   }
 
   async function loadAdminHomeBanner(user) {
