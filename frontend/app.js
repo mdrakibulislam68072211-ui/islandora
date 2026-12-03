@@ -77,6 +77,7 @@
     "#loginEmail",
     "#loginPassword",
     "#loginButton",
+    "#registerName",
     "#registerEmail",
     "#registerPassword",
     "#confirmPassword",
@@ -84,6 +85,8 @@
     "#loginTab",
     "#registerTab",
     "#profilePanel",
+    "#profileNameInput",
+    "#saveProfileNameButton",
     "#profileButton",
     "#closeProfileButton",
     "#logoutButton",
@@ -272,6 +275,8 @@
 
         const credential = await auth.createUserWithEmailAndPassword(email, password);
         await credential.user.updateProfile({ displayName });
+        // Persist the name immediately as well; the auth-state callback may race this update.
+        await syncUserWithBackend(credential.user);
 
         $("#registerForm").reset();
 
@@ -1948,7 +1953,7 @@
       const list = $("#adminUsersList"); list.replaceChildren();
       data.users.forEach(user => {
         const row = document.createElement("div"); row.className = "withdrawal-history-row";
-        row.textContent = `${user.email} · ${user.firebase_uid} · ${user.gems} Gems · ${user.coins} Coins`;
+        row.textContent = `${user.display_name || "Islandora Player"} · ${user.email} · ${user.firebase_uid} · ${user.gems} Gems · ${user.coins} Coins`;
         row.addEventListener("click", () => { $("#adminTargetUid").value = user.firebase_uid; });
         list.appendChild(row);
       });
