@@ -63,7 +63,7 @@ function cfg(config,island,box){
 }
 function idem(v){return typeof v==="string"&&/^[A-Za-z0-9_-]{12,100}$/.test(v);}
 async function body(req){try{return await req.json();}catch{return null;}}
-async function getUser(env,uid){return env.DB.prepare("SELECT firebase_uid,email,gems,coins,signup_bonus_granted,account_status FROM users WHERE firebase_uid=?").bind(uid).first();}
+async function getUser(env,uid){return env.DB.prepare("SELECT firebase_uid,email,display_name,gems,coins,signup_bonus_granted,account_status FROM users WHERE firebase_uid=?").bind(uid).first();}
 async function ensureActive(env,uid){const u=await getUser(env,uid);if(!u||u.account_status!=="active")throw new Error("Account unavailable");return u;}
 
 // Settles each unlocked island independently. The guarded timestamp update prevents
@@ -185,9 +185,12 @@ async function configureTelegramWebhook(req,env){
 async function syncUser(req,env){
   let c;try{c=await auth(req);}catch(e){return json({success:false,error:"Unauthorized",message:e.message},401);}
   const uid=c.sub,email=c.email||"";if(!email)return json({success:false,error:"Email not available"},400);
+  const input=await body(req);
+  const suppliedName=String(input?.display_name||"").trim();
+  const displayName=suppliedName.length>=2&&suppliedName.length<=40?suppliedName:null;
   try{
-    await env.DB.prepare("INSERT INTO users(firebase_uid,email,gems,coins,signup_bonus_granted,account_status) VALUES(?,?,COALESCE((SELECT CAST(value AS INTEGER) FROM app_settings WHERE key='signup_bonus_gems'),1000),0,1,'active') ON CONFLICT(firebase_uid) DO NOTHING").bind(uid,email).run();
-    await env.DB.prepare("UPDATE users SET email=?,updated_at=CURRENT_TIMESTAMP WHERE firebase_uid=?").bind(email,uid).run();
+    await env.DB.prepare("INSERT INTO users(firebase_uid,email,display_name,gems,coins,signup_bonus_granted,account_status) VALUES(?,?,?,COALESCE((SELECT CAST(value AS INTEGER) FROM app_settings WHERE key='signup_bonus_gems'),1000),0,1,'active') ON CONFLICT(firebase_uid) DO NOTHING").bind(uid,email,displayName||"Islandora Player").run();
+    await env.DB.prepare("UPDATE users SET email=?,display_name=CASE WHEN ? IS NOT NULL AND (display_name IS NULL OR display_name='Islandora Player') THEN ? ELSE display_name END,updated_at=CURRENT_TIMESTAMP WHERE firebase_uid=?").bind(email,displayName,displayName,uid).run();
     const user=await getUser(env,uid);if(!user||user.account_status!=="active")return json({success:false,error:"Account unavailable"},403);
     const admin=await requireAdmin(env,uid);
     let telegramLinked=false;
@@ -737,7 +740,7 @@ async function adminUsers(env,uid,search=""){
   const admin=await requireAdmin(env,uid);
   if(!admin)return json({success:false,error:"Admin access required"},403);
   const term="%"+String(search).slice(0,80)+"%";
-  const {results=[]}=await env.DB.prepare("SELECT firebase_uid,email,gems,coins,account_status,created_at FROM users WHERE email LIKE ? OR firebase_uid LIKE ? ORDER BY created_at DESC LIMIT 100").bind(term,term).all();
+  const {results=[]}=await env.DB.prepare("SELECT firebase_uid,email,display_name,gems,coins,account_status,created_at FROM users WHERE email LIKE ? OR firebase_uid LIKE ? OR display_name LIKE ? ORDER BY created_at DESC LIMIT 100").bind(term,term,term).all();
   return json({success:true,users:results});
 }
 async function adminAdjustWallet(env,uid,b){
@@ -800,7 +803,7 @@ async function updateAdminIslandConfig(env,uid,b){
   }catch(e){console.error(e);return json({success:false,error:"Island configuration update failed"},500);}
 }
 async function homeFeed(env) {
-  const playerName = "COALESCE(NULLIF(substr(u.email,1,CASE WHEN instr(u.email,'@')>0 THEN instr(u.email,'@')-1 ELSE length(u.email) END),''),'Islandora Player')";
+  const playerName = "COALESCE(NULLIF(u.display_name,''),'Islandora Player')";
   const sql = `
     SELECT id,event_type,player_name,action_text,created_at FROM (
       SELECT w.id,'island' AS event_type,${playerName} AS player_name,
@@ -917,6 +920,12 @@ export default {async scheduled(controller,env,ctx){await processReferralOutbox(
   let c;try{c=await auth(req);await ensureActive(env,c.sub);}catch(e){return json({success:false,error:"Unauthorized",message:e.message},401);}
   try{
     if(u.pathname==="/api/home/feed"&&req.method==="GET")return homeFeed(env);
+    if(u.pathname==="/api/profile/name"&&req.method==="POST"){
+      const input=await body(req),name=String(input?.display_name||"").trim();
+      if(name.length<2||name.length>40)return json({success:false,error:"Name must be between 2 and 40 characters"},400);
+      await env.DB.prepare("UPDATE users SET display_name=?,updated_at=CURRENT_TIMESTAMP WHERE firebase_uid=?").bind(name,c.sub).run();
+      return json({success:true,display_name:name});
+    }
     if(u.pathname==="/api/admin/home-banner"&&(req.method==="GET"||req.method==="POST"))return adminHomeBanner(env,c.sub,req.method,req.method==="POST"?await body(req):null);
     if(u.pathname==="/api/telegram/link"&&req.method==="POST")return linkTelegramAccount(req,env,c.sub);
     if(u.pathname==="/api/spin/state"&&req.method==="GET")return spinState(env,c.sub);
