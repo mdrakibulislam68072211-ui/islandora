@@ -378,6 +378,11 @@
         </p>
 
         <div class="auth-field">
+          <label for="registerName">Full Name</label>
+          <input id="registerName" type="text" autocomplete="name" maxlength="40" placeholder="Enter your name" required>
+        </div>
+
+        <div class="auth-field">
           <label for="registerEmail">Email Address</label>
           <input
             id="registerEmail"
@@ -885,6 +890,12 @@
         <div class="profile-avatar" aria-hidden="true">👤</div>
         <h2 class="profile-heading" id="profileHeading">My Profile</h2>
         <p class="profile-subtitle">Your Islandora account information</p>
+
+        <div class="profile-info-row">
+          <small>Public Name</small>
+          <input id="profileNameInput" type="text" maxlength="40" autocomplete="name" placeholder="Enter your name" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #36556a;border-radius:8px;background:#071d2d;color:white;font:inherit;">
+          <button id="saveProfileNameButton" type="button" style="margin-top:10px;padding:9px 14px;border:0;border-radius:8px;background:#e6b94f;color:#172638;font-weight:900;">SAVE NAME</button>
+        </div>
 
         <div class="profile-info-row">
           <small>Email Address</small>
