@@ -235,12 +235,18 @@
     async event => {
       event.preventDefault();
 
+      const displayName = $("#registerName").value.trim();
       const email = $("#registerEmail").value.trim();
       const password = $("#registerPassword").value;
       const confirmPassword = $("#confirmPassword").value;
       const button = $("#registerButton");
 
       authError.textContent = "";
+
+      if (displayName.length < 2 || displayName.length > 40) {
+        authError.textContent = "Name must be between 2 and 40 characters.";
+        return;
+      }
 
       if (!email) {
         authError.textContent = "Please enter your email.";
@@ -264,10 +270,9 @@
       try {
         await persistenceReady;
 
-        await auth.createUserWithEmailAndPassword(
-          email,
-          password
-        );
+        const credential = await auth.createUserWithEmailAndPassword(email, password);
+        await credential.user.updateProfile({ displayName });
+        await syncUserWithBackend(credential.user);
 
         $("#registerForm").reset();
 
@@ -342,6 +347,8 @@
   // ==========================================
 
   function updateProfile(user) {
+    const nameInput = $("#profileNameInput");
+    if (nameInput && document.activeElement !== nameInput) nameInput.value = backendSyncedUser?.display_name || user.displayName || "";
     $("#profileEmail").textContent =
       user.email || "Email not available";
 
@@ -376,6 +383,23 @@
     "click",
     closeProfilePanel
   );
+
+  $("#saveProfileNameButton").addEventListener("click", async () => {
+    const user = auth.currentUser;
+    const displayName = $("#profileNameInput").value.trim();
+    const button = $("#saveProfileNameButton");
+    if (!user) return;
+    if (displayName.length < 2 || displayName.length > 40) { showToast("Name must be between 2 and 40 characters.", false, true); return; }
+    button.disabled = true; button.textContent = "SAVING...";
+    try {
+      const result = await apiRequest(user, "/api/profile/name", "POST", { display_name: displayName });
+      backendSyncedUser = { ...(backendSyncedUser || {}), display_name: result.display_name };
+      await user.updateProfile({ displayName: result.display_name });
+      updateProfile(user); showToast("Your public name has been updated.");
+      refreshHomeFeed();
+    } catch (error) { showToast(error.message || "Could not update your name.", false, true); }
+    finally { button.disabled = false; button.textContent = "SAVE NAME"; }
+  });
 
   profilePanel.addEventListener("click", event => {
     if (event.target === profilePanel) {
@@ -466,7 +490,8 @@
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${idToken}`
-        }
+        },
+        body: JSON.stringify({ display_name: user.displayName || "" })
       }
     );
 
@@ -1914,7 +1939,7 @@
       const list = $("#adminUsersList"); list.replaceChildren();
       data.users.forEach(user => {
         const row = document.createElement("div"); row.className = "withdrawal-history-row";
-        row.textContent = `${user.email} · ${user.firebase_uid} · ${user.gems} Gems · ${user.coins} Coins`;
+        row.textContent = `${user.display_name || "Islandora Player"} · ${user.email} · ${user.firebase_uid} · ${user.gems} Gems · ${user.coins} Coins`;
         row.addEventListener("click", () => { $("#adminTargetUid").value = user.firebase_uid; });
         list.appendChild(row);
       });
