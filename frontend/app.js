@@ -1387,42 +1387,47 @@
     const key = String(zone) + "|" + String(sdkUrl);
     if (monetagSdkPromises.has(key)) return monetagSdkPromises.get(key);
 
-    // Monetag can finish loading its script before registering show_ZONE_ID.
-    // Wait for the actual global function, including when another feature has
-    // already inserted the same SDK script into the page.
+    // Load only after Telegram.WebApp.ready() has run (called at app startup).
     const promise = new Promise((resolve, reject) => {
       const selector = 'script[data-zone="' + String(zone) + '"][data-sdk="show_' + String(zone) + '"]';
-      const existing = document.querySelector(selector);
-      if (existing) {
-        // The official TMA SDK tag is parser-loaded in index.html. If this
-        // function is called before it finishes, wait for its global below.
+      let script = document.querySelector(selector);
+      if (script && typeof window["show_" + zone] === "function") {
         resolve();
         return;
       }
-      const script = document.createElement("script");
+      if (script) {
+        reject(new Error("Monetag SDK tag already exists but did not initialize."));
+        return;
+      }
+      script = document.createElement("script");
       script.src = sdkUrl;
       script.async = true;
-      script.dataset.zone = zone;
-      script.dataset.sdk = "show_" + zone;
-      script.onload = resolve;
-      script.onerror = () => reject(new Error("Monetag SDK could not be loaded."));
-      document.head.appendChild(script);
-    }).then(() => new Promise((resolve, reject) => {
-      const functionName = "show_" + zone;
-      const startedAt = Date.now();
-      const checkReady = () => {
-        if (typeof window[functionName] === "function") {
-          resolve();
-          return;
-        }
-        if (Date.now() - startedAt >= 10000) {
-          reject(new Error("Monetag rewarded ad is unavailable. Please try again shortly."));
-          return;
-        }
-        setTimeout(checkReady, 100);
+      script.dataset.zone = String(zone);
+      script.dataset.sdk = "show_" + String(zone);
+      const loadTimer = setTimeout(() => {
+        script.onerror = null;
+        reject(new Error("Monetag SDK script timed out while loading."));
+      }, 12000);
+      script.onload = () => {
+        clearTimeout(loadTimer);
+        const startedAt = Date.now();
+        const checkReady = () => {
+          if (typeof window["show_" + zone] === "function") {
+            resolve();
+          } else if (Date.now() - startedAt >= 10000) {
+            reject(new Error("Monetag SDK loaded but its ad function was not initialized."));
+          } else {
+            setTimeout(checkReady, 100);
+          }
+        };
+        checkReady();
       };
-      checkReady();
-    })).catch(error => {
+      script.onerror = () => {
+        clearTimeout(loadTimer);
+        reject(new Error("Monetag SDK could not be loaded in this app environment."));
+      };
+      document.head.appendChild(script);
+    }).catch(error => {
       monetagSdkPromises.delete(key);
       throw error;
     });
@@ -1473,6 +1478,14 @@
       try { rewardedAdSdkUrl = JSON.parse(rewarded?.settings_json || "{}").sdk_script_url || null; } catch { rewardedAdSdkUrl = null; }
       $("#monetagCard").hidden = !(rewardedAdSettingId && rewardedAdZone && rewardedAdSdkUrl);
       const spinAd = $("#spinAdButton"); if (spinAd) spinAd.hidden = !monetagSettingId;
+      // Initialize the shared Monetag SDK after Telegram.WebApp.ready().
+      const activeZone = monetagZone || rewardedAdZone || monetagInterstitial?.placement_id;
+      const activeSdkUrl = monetagSdkUrl || rewardedAdSdkUrl || (monetagInterstitial ? JSON.parse(monetagInterstitial.settings_json || "{}").sdk_script_url : null);
+      if (activeZone && activeSdkUrl) {
+        loadMonetagSdk(activeZone, activeSdkUrl).catch(error => {
+          console.warn("Monetag SDK initialization:", error.message);
+        });
+      }
     } catch (error) {
       monetagSettingId = null; monetagZone = null; monetagSdkUrl = null; monetagInterstitial = null;
       rewardedAdSettingId = null; rewardedAdZone = null; rewardedAdSdkUrl = null;
