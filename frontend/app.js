@@ -1400,7 +1400,7 @@
         if (Date.now() - startedAt >= 15000) {
           const state = window.__islandoraMonetagScriptState || "unknown";
           const resourceSeen = performance.getEntriesByName(sdkUrl).length > 0;
-          reject(new Error("Monetag diagnostic: script=" + state + ", resource=" + (resourceSeen ? "download-entry-found" : "no-resource-entry") + ", function=missing. Share this exact message."));
+          reject(new Error("Ads could not load. If you use an ad blocker, private DNS, or VPN, please turn it off and reload Islandora. Also check your internet connection and try again."));
           return;
         }
         setTimeout(checkReady, 150);
