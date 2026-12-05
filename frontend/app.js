@@ -1391,14 +1391,19 @@
     // Wait for the actual global function, including when another feature has
     // already inserted the same SDK script into the page.
     const promise = new Promise((resolve, reject) => {
-      const existing = document.querySelector('script[data-islandora-monetag="1"][data-zone="' + String(zone) + '"]');
-      if (existing) { resolve(); return; }
+      const selector = 'script[data-zone="' + String(zone) + '"][data-sdk="show_' + String(zone) + '"]';
+      const existing = document.querySelector(selector);
+      if (existing) {
+        // The official TMA SDK tag is parser-loaded in index.html. If this
+        // function is called before it finishes, wait for its global below.
+        resolve();
+        return;
+      }
       const script = document.createElement("script");
       script.src = sdkUrl;
       script.async = true;
       script.dataset.zone = zone;
       script.dataset.sdk = "show_" + zone;
-      script.dataset.islandoraMonetag = "1";
       script.onload = resolve;
       script.onerror = () => reject(new Error("Monetag SDK could not be loaded."));
       document.head.appendChild(script);
