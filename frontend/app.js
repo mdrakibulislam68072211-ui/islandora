@@ -1363,8 +1363,12 @@
       await loadGameState(auth.currentUser);
       await loadWithdrawalHistory();
     } catch (error) {
-      withdrawalMessage.textContent = error.message;
-      showToast("Withdrawal request failed: " + error.message, true, true);
+      const message = String(error.message || "");
+      const displayMessage = message.toLowerCase().includes("5 valid referrals")
+        ? "You need at least 5 valid referrals before you can withdraw."
+        : message;
+      withdrawalMessage.textContent = displayMessage;
+      showToast("Withdrawal request failed: " + displayMessage, true, true);
     } finally {
       withdrawalButton.disabled = false;
     }
