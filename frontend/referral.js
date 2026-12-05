@@ -29,6 +29,7 @@
     en: {
       title: "Referral Program",
       subtitle: "Invite friends and grow your Islandora network.",
+      rewardInfo: "Earn 15% of the Gems your valid referrals spend on mining boxes and island unlocks. The commission is credited as Coins.",
       code: "Your Referral Code",
       link: "Your Referral Link",
       copy: "Copy",
@@ -50,6 +51,7 @@
     bn: {
       title: "রেফারেল প্রোগ্রাম",
       subtitle: "বন্ধুদের আমন্ত্রণ জানান এবং Islandora নেটওয়ার্ক বড় করুন।",
+      rewardInfo: "আপনার বৈধ রেফারেল মাইনিং বক্স খোলা ও আইল্যান্ড আনলকে যত Gems খরচ করবে, তার ১৫% আপনি Coins হিসেবে কমিশন পাবেন।",
       code: "আপনার রেফারেল কোড",
       link: "আপনার রেফারেল লিংক",
       copy: "কপি",
@@ -71,6 +73,7 @@
     hi: {
       title: "रेफरल प्रोग्राम",
       subtitle: "दोस्तों को आमंत्रित करें और अपना Islandora नेटवर्क बढ़ाएँ।",
+      rewardInfo: "आपके मान्य रेफरल माइनिंग बॉक्स और आइलैंड अनलॉक पर जितने Gems खर्च करेंगे, उसका 15% आपको Coins कमीशन के रूप में मिलेगा।",
       code: "आपका रेफरल कोड",
       link: "आपका रेफरल लिंक",
       copy: "कॉपी करें",
@@ -435,6 +438,7 @@
               </div>
               <div class="ir-card">
                 <span class="ir-label">${t("commission")}</span>
+                <p class="ir-subtitle">${t("rewardInfo")}</p>
                 <div class="ir-count">${commissionBalance.toFixed(3)} Coins</div>
                 <p class="ir-subtitle">${t("earned")}: ${commissionEarned.toFixed(3)} Coins</p>
                 <p class="ir-subtitle">${t("claimMinimum")}</p>
