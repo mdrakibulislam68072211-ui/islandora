@@ -1387,46 +1387,23 @@
     const key = String(zone) + "|" + String(sdkUrl);
     if (monetagSdkPromises.has(key)) return monetagSdkPromises.get(key);
 
-    // Load only after Telegram.WebApp.ready() has run (called at app startup).
+    // Monetag's official TMA tag is declared once in <head>. Wait for its
+    // global function instead of inserting a second script or rejecting early.
     const promise = new Promise((resolve, reject) => {
-      const selector = 'script[data-zone="' + String(zone) + '"][data-sdk="show_' + String(zone) + '"]';
-      let script = document.querySelector(selector);
-      if (script && typeof window["show_" + zone] === "function") {
-        resolve();
-        return;
-      }
-      if (script) {
-        reject(new Error("Monetag SDK tag already exists but did not initialize."));
-        return;
-      }
-      script = document.createElement("script");
-      script.src = sdkUrl;
-      script.async = true;
-      script.dataset.zone = String(zone);
-      script.dataset.sdk = "show_" + String(zone);
-      const loadTimer = setTimeout(() => {
-        script.onerror = null;
-        reject(new Error("Monetag SDK script timed out while loading."));
-      }, 12000);
-      script.onload = () => {
-        clearTimeout(loadTimer);
-        const startedAt = Date.now();
-        const checkReady = () => {
-          if (typeof window["show_" + zone] === "function") {
-            resolve();
-          } else if (Date.now() - startedAt >= 10000) {
-            reject(new Error("Monetag SDK loaded but its ad function was not initialized."));
-          } else {
-            setTimeout(checkReady, 100);
-          }
-        };
-        checkReady();
+      const functionName = "show_" + zone;
+      const startedAt = Date.now();
+      const checkReady = () => {
+        if (typeof window[functionName] === "function") {
+          resolve();
+          return;
+        }
+        if (Date.now() - startedAt >= 15000) {
+          reject(new Error("Monetag SDK did not initialize. Check Telegram WebView network access and the Monetag zone tag."));
+          return;
+        }
+        setTimeout(checkReady, 150);
       };
-      script.onerror = () => {
-        clearTimeout(loadTimer);
-        reject(new Error("Monetag SDK could not be loaded in this app environment."));
-      };
-      document.head.appendChild(script);
+      checkReady();
     }).catch(error => {
       monetagSdkPromises.delete(key);
       throw error;
