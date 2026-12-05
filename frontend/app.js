@@ -1259,6 +1259,13 @@
   updateExchangePreview();
 
   const withdrawalAmount = $("#withdrawalAmount");
+  const withdrawalUsdPreview = $("#withdrawalUsdPreview");
+  function updateWithdrawalUsdPreview() {
+    const amount = Math.max(0, Math.floor(Number(withdrawalAmount.value) || 0));
+    withdrawalUsdPreview.textContent = `Estimated withdrawal: ${(amount / 1000).toFixed(2)} USD · Rate: 1,000 Coins = $1`;
+  }
+  withdrawalAmount.addEventListener("input", updateWithdrawalUsdPreview);
+  updateWithdrawalUsdPreview();
   const withdrawalMethod = $("#withdrawalMethod");
   const withdrawalDetails = $("#withdrawalDetails");
   const withdrawalButton = $("#withdrawalButton");
