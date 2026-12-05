@@ -1386,6 +1386,10 @@
     if (!zone || !sdkUrl) throw new Error("Monetag placement is not configured.");
     const key = String(zone) + "|" + String(sdkUrl);
     if (monetagSdkPromises.has(key)) return monetagSdkPromises.get(key);
+
+    // Monetag can finish loading its script before registering show_ZONE_ID.
+    // Wait for the actual global function, including when another feature has
+    // already inserted the same SDK script into the page.
     const promise = new Promise((resolve, reject) => {
       const existing = document.querySelector('script[data-islandora-monetag="1"][data-zone="' + String(zone) + '"]');
       if (existing) { resolve(); return; }
@@ -1396,9 +1400,28 @@
       script.dataset.sdk = "show_" + zone;
       script.dataset.islandoraMonetag = "1";
       script.onload = resolve;
-      script.onerror = () => { monetagSdkPromises.delete(key); reject(new Error("Monetag SDK could not be loaded.")); };
+      script.onerror = () => reject(new Error("Monetag SDK could not be loaded."));
       document.head.appendChild(script);
+    }).then(() => new Promise((resolve, reject) => {
+      const functionName = "show_" + zone;
+      const startedAt = Date.now();
+      const checkReady = () => {
+        if (typeof window[functionName] === "function") {
+          resolve();
+          return;
+        }
+        if (Date.now() - startedAt >= 10000) {
+          reject(new Error("Monetag rewarded ad is unavailable. Please try again shortly."));
+          return;
+        }
+        setTimeout(checkReady, 100);
+      };
+      checkReady();
+    })).catch(error => {
+      monetagSdkPromises.delete(key);
+      throw error;
     });
+
     monetagSdkPromises.set(key, promise);
     return promise;
   }
