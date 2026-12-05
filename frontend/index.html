@@ -703,9 +703,10 @@
 
           <div class="wallet-exchange-card withdrawal-card">
             <h3>🏦 Request Withdrawal</h3>
-            <p>Minimum 10,000 Coins and at least 5 valid referrals. Requests are reviewed manually.</p>
+            <p>Minimum 10,000 Coins ($10) and at least 5 valid referrals. Rate: 1,000 Coins = $1 (equivalent to 1,000 Gems = $1). Requests are reviewed manually.</p>
             <label for="withdrawalAmount">Amount (Coins)</label>
             <input id="withdrawalAmount" type="number" min="10000" step="1" inputmode="numeric" placeholder="Minimum 10,000">
+            <div class="exchange-preview" id="withdrawalUsdPreview">Estimated amount: $0.00</div>
             <label for="withdrawalMethod">Withdrawal method</label>
             <select id="withdrawalMethod">
               <option value="Payeer">Payeer</option>
