@@ -1398,7 +1398,9 @@
           return;
         }
         if (Date.now() - startedAt >= 15000) {
-          reject(new Error("Monetag SDK did not initialize. Check Telegram WebView network access and the Monetag zone tag."));
+          const state = window.__islandoraMonetagScriptState || "unknown";
+          const resourceSeen = performance.getEntriesByName(sdkUrl).length > 0;
+          reject(new Error("Monetag diagnostic: script=" + state + ", resource=" + (resourceSeen ? "download-entry-found" : "no-resource-entry") + ", function=missing. Share this exact message."));
           return;
         }
         setTimeout(checkReady, 150);
